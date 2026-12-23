@@ -1,0 +1,203 @@
+import {  useMemo, useState  } from 'react'
+import { Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { useStore } from '../../lib/store'
+import { bdt, cx, uid } from '../../lib/utils'
+import ProductVisual from '../../components/ProductVisual'
+import { Modal, PageHead, TH, TD, TableWrap, Toggle } from './ui'
+import { CATEGORIES } from '../../lib/data'
+import type { Product, Category, Pattern, Size } from '../../lib/types'
+
+const PATTERNS: Pattern[] = ['plain', 'stripes', 'hoops', 'sash', 'half', 'center', 'gradient', 'shoulder']
+const SIZES: Size[] = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL']
+
+const blank = (): Product => ({
+  id: uid('p-'), slug: '', name: 'New Jersey', team: 'New Team', category: 'club', league: 'La Liga',
+  type: 'Home Kit', basePrice: 1290, isJersey: true, kit: { primary: '#e5152c', secondary: '#101014', pattern: 'plain', numberColor: '#ffffff' },
+  sizes: [...SIZES], rating: 4.5, reviews: 0, stock: 50, desc: 'Custom kit created from the admin panel.',
+  season: '25/26',
+})
+
+export default function AdminProducts() {
+  const { products, upsertProduct, deleteProduct, resetProducts, toast } = useStore()
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState('')
+  const [editing, setEditing] = useState<Product | null>(null)
+  const [isNew, setIsNew] = useState(false)
+
+  const list = useMemo(() => {
+    let l = products
+    const s = q.toLowerCase()
+    if (s) l = l.filter((p) => (p.name + p.team + p.league).toLowerCase().includes(s))
+    if (cat) l = l.filter((p) => p.category === cat)
+    return l
+  }, [products, q, cat])
+
+  const openNew = () => { setEditing(blank()); setIsNew(true) }
+  const openEdit = (p: Product) => { setEditing({ ...p }); setIsNew(false) }
+
+  const save = () => {
+    if (!editing) return
+    const p = { ...editing, slug: editing.slug || editing.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') }
+    upsertProduct(p)
+    setEditing(null)
+    toast(isNew ? 'Product created' : 'Product updated')
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHead
+        title="Product Management"
+        sub={`${products.length} products · edits apply instantly to the storefront`}
+        action={<button onClick={openNew} className="btn btn-red !py-2.5"><Plus size={15} /> Add product</button>}
+      />
+
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-52">
+          <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products, teams…" className="field !pl-10" />
+        </div>
+        <select value={cat} onChange={(e) => setCat(e.target.value)} className="field !w-auto">
+          <option value="">All collections</option>
+          {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <button onClick={() => { resetProducts(); toast('Demo catalog restored') }} className="btn btn-dark !py-2.5 text-xs">Restore demo catalog</button>
+      </div>
+
+      <TableWrap>
+        <thead>
+          <tr className="border-b border-line">
+            <TH>Product</TH><TH>Collection</TH><TH>Base price</TH><TH>Stock</TH><TH>Badge</TH><TH>Status</TH><TH></TH>
+          </tr>
+        </thead>
+        <tbody>
+          {list.slice(0, 60).map((p) => (
+            <tr key={p.id} className="border-b border-line/50 hover:bg-panel/50">
+              <TD>
+                <div className="flex items-center gap-3">
+                  <span className="h-12 w-10 shrink-0 overflow-hidden bg-charcoal"><ProductVisual product={p} className="h-full w-full" /></span>
+                  <div>
+                    <div className="font-cond font-semibold uppercase tracking-wide text-white">{p.name}</div>
+                    <div className="text-xs text-neutral-500">{p.team} · {p.type}</div>
+                  </div>
+                </div>
+              </TD>
+              <TD><span className="chip bg-white/5 text-neutral-300">{p.category}</span></TD>
+              <TD className="num-font">{bdt(p.basePrice)}</TD>
+              <TD className={cx('num-font', p.stock === 0 ? 'text-zred' : p.stock <= 20 ? 'text-amber-400' : '')}>{p.stock}</TD>
+              <TD>{p.badge ? <span className={cx('chip', p.badge === 'NEW' ? 'bg-white text-ink' : p.badge === 'LIMITED' ? 'bg-white/10' : 'bg-zred text-white')}>{p.badge}</span> : '—'}</TD>
+              <TD>
+                <span className={cx('chip', p.featured ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/5 text-neutral-400')}>
+                  {p.featured ? 'Featured' : p.trending ? 'Trending' : 'Standard'}
+                </span>
+              </TD>
+              <TD>
+                <div className="flex justify-end gap-1.5">
+                  <button onClick={() => openEdit(p)} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-white" aria-label="Edit"><Pencil size={14} /></button>
+                  <button onClick={() => { deleteProduct(p.id); toast('Product deleted') }} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-zred" aria-label="Delete"><Trash2 size={14} /></button>
+                </div>
+              </TD>
+            </tr>
+          ))}
+        </tbody>
+      </TableWrap>
+
+      {/* editor */}
+      {editing && (
+        <Modal open onClose={() => setEditing(null)} title={isNew ? 'New Product' : 'Edit Product'} wide>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-xs text-neutral-500">Name</label>
+              <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="field" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs text-neutral-500">Team</label>
+              <input value={editing.team} onChange={(e) => setEditing({ ...editing, team: e.target.value })} className="field" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs text-neutral-500">Collection</label>
+              <select value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value as Category })} className="field">
+                {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs text-neutral-500">League / Group</label>
+              <input value={editing.league} onChange={(e) => setEditing({ ...editing, league: e.target.value })} className="field" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs text-neutral-500">Type</label>
+              <input value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value })} className="field" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs text-neutral-500">Base price (৳)</label>
+              <input type="number" value={editing.basePrice} onChange={(e) => setEditing({ ...editing, basePrice: Number(e.target.value) })} className="field" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs text-neutral-500">Stock</label>
+              <input type="number" value={editing.stock} onChange={(e) => setEditing({ ...editing, stock: Number(e.target.value) })} className="field" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs text-neutral-500">Badge</label>
+              <select value={editing.badge ?? ''} onChange={(e) => setEditing({ ...editing, badge: (e.target.value || undefined) as Product['badge'] })} className="field">
+                <option value="">None</option><option value="NEW">NEW</option><option value="HOT">HOT</option>
+                <option value="BESTSELLER">BESTSELLER</option><option value="LIMITED">LIMITED</option>
+              </select>
+            </div>
+            <div className="flex items-end gap-6 pb-1">
+              <Toggle checked={!!editing.featured} onChange={(v) => setEditing({ ...editing, featured: v })} label="Featured" />
+              <Toggle checked={!!editing.trending} onChange={(v) => setEditing({ ...editing, trending: v })} label="Trending" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-1.5 block text-xs text-neutral-500">Description</label>
+              <textarea value={editing.desc} onChange={(e) => setEditing({ ...editing, desc: e.target.value })} rows={3} className="field resize-none" />
+            </div>
+
+            <div className="sm:col-span-2 border-t border-line pt-4">
+              <h4 className="font-cond text-sm font-semibold uppercase tracking-widest text-zred">Kit designer (live preview)</h4>
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-[110px_1fr]">
+                <div className="card p-3">
+                  <ProductVisual product={editing} className="w-full" />
+                </div>
+                <div className="grid grid-cols-2 gap-3 content-start">
+                  <div>
+                    <label className="mb-1.5 block text-xs text-neutral-500">Primary color</label>
+                    <input type="color" value={editing.kit.primary} onChange={(e) => setEditing({ ...editing, kit: { ...editing.kit, primary: e.target.value } })} className="h-10 w-full cursor-pointer border border-line bg-charcoal p-1" />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs text-neutral-500">Secondary color</label>
+                    <input type="color" value={editing.kit.secondary} onChange={(e) => setEditing({ ...editing, kit: { ...editing.kit, secondary: e.target.value } })} className="h-10 w-full cursor-pointer border border-line bg-charcoal p-1" />
+                  </div>
+                  <div className="col-span-2">
+                    <label className="mb-1.5 block text-xs text-neutral-500">Pattern</label>
+                    <div className="flex flex-wrap gap-2">
+                      {PATTERNS.map((pt) => (
+                        <button key={pt} onClick={() => setEditing({ ...editing, kit: { ...editing.kit, pattern: pt } })}
+                          className={cx('border px-3 py-1.5 font-cond text-xs font-semibold uppercase tracking-wider', editing.kit.pattern === pt ? 'border-zred bg-zred text-white' : 'border-line text-neutral-400 hover:text-white')}>
+                          {pt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="col-span-2">
+                    <label className="mb-1.5 block text-xs text-neutral-500">Sizes</label>
+                    <div className="flex gap-2">
+                      {SIZES.map((s) => (
+                        <button key={s} onClick={() => setEditing({ ...editing, sizes: editing.sizes.includes(s) ? editing.sizes.filter((x) => x !== s) : [...editing.sizes, s] })}
+                          className={cx('h-9 w-11 border font-cond text-xs font-semibold', editing.sizes.includes(s) ? 'border-zred bg-zred text-white' : 'border-line text-neutral-500')}>
+                          {s}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="mt-6 flex gap-3">
+            <button onClick={save} className="btn btn-red">{isNew ? 'Create product' : 'Save changes'}</button>
+            <button onClick={() => setEditing(null)} className="btn btn-ghost">Cancel</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
