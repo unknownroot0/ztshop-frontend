@@ -237,6 +237,38 @@ select.field {
   animation: fadeSlide 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ---------- quick view modal ---------- */
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.modal-in {
+  animation: modalIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---------- flash countdown ---------- */
+@keyframes flashPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 21, 44, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(229, 21, 44, 0);
+  }
+}
+.flash-chip {
+  animation: flashPulse 2s ease-in-out infinite;
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

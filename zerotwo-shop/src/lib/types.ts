@@ -65,6 +65,33 @@ export interface Address {
   isDefault?: boolean
 }
 
+export type AdminRole =
+  | 'super_admin'
+  | 'store_manager'
+  | 'product_manager'
+  | 'order_manager'
+  | 'content_editor'
+  | 'support_agent'
+  | 'viewer'
+
+export type AdminSection =
+  | 'overview'
+  | 'products'
+  | 'categories'
+  | 'variations'
+  | 'inventory'
+  | 'orders'
+  | 'customers'
+  | 'coupons'
+  | 'banners'
+  | 'reviews'
+  | 'newsletter'
+  | 'shipping'
+  | 'payments'
+  | 'settings'
+  | 'users'
+  | 'logs'
+
 export interface User {
   id: string
   name: string
@@ -72,6 +99,8 @@ export interface User {
   phone: string
   password: string
   role: 'customer' | 'admin'
+  adminRole?: AdminRole
+  adminStatus?: 'active' | 'suspended'
   addresses: Address[]
   createdAt: string
 }

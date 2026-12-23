@@ -1,10 +1,12 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart } from 'lucide-react'
+import { Heart, Eye } from 'lucide-react'
 import type { Product } from '../lib/types'
 import { useStore } from '../lib/store'
 import { bdt, cx } from '../lib/utils'
 import ProductVisual from './ProductVisual'
 import RatingStars from './RatingStars'
+import QuickView from './QuickView'
 
 export const Badge = ({ badge }: { badge?: string }) => {
   if (!badge) return null
@@ -20,6 +22,8 @@ export const Badge = ({ badge }: { badge?: string }) => {
 export default function ProductCard({ product, compact }: { product: Product; compact?: boolean }) {
   const { inWishlist, toggleWishlist, toast, settings } = useStore()
   const wished = inWishlist(product.id)
+  const [quick, setQuick] = useState(false)
+  const low = product.stock <= settings.lowStockThreshold
 
   return (
     <div className="group relative">
@@ -31,16 +35,30 @@ export default function ProductCard({ product, compact }: { product: Product; co
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-hover:-rotate-1"
           />
         </div>
-        {/* quick actions */}
-        <div className="absolute inset-x-0 bottom-0 flex translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0 max-md:translate-y-0">
-          <span className="flex-1 bg-zred py-2.5 text-center font-cond text-xs font-semibold uppercase tracking-widest text-white">
-            View kit
-          </span>
-        </div>
-        {product.badge === 'LIMITED' && (
+        {product.badge === 'LIMITED' && !low && (
           <span className="absolute top-3 right-3 chip bg-white/10 text-white backdrop-blur-sm">Stock {product.stock}</span>
         )}
       </Link>
+      {low && (
+        <span className="pointer-events-none absolute right-3 top-3 z-10 chip bg-amber-400 text-ink shadow-lg">
+          Only {product.stock} left
+        </span>
+      )}
+      {/* hover action bar: quick view + view kit */}
+      <div className="absolute inset-x-0 bottom-0 z-10 grid grid-cols-2 translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0 max-md:translate-y-0">
+        <button
+          onClick={(e) => { e.preventDefault(); setQuick(true) }}
+          className="flex items-center justify-center gap-1.5 bg-charcoal/95 py-2.5 font-cond text-xs font-semibold uppercase tracking-widest text-white backdrop-blur transition-colors hover:bg-panel2"
+        >
+          <Eye size={13} /> Quick view
+        </button>
+        <Link
+          to={`/product/${product.slug}`}
+          className="flex items-center justify-center gap-1.5 bg-zred py-2.5 font-cond text-xs font-semibold uppercase tracking-widest text-white transition-colors hover:bg-zred-dark"
+        >
+          View kit
+        </Link>
+      </div>
       <button
         aria-label="Add to wishlist"
         onClick={(e) => {
@@ -51,6 +69,7 @@ export default function ProductCard({ product, compact }: { product: Product; co
         className={cx(
           'absolute top-3 right-3 z-10 grid h-9 w-9 place-items-center rounded-full backdrop-blur transition-all',
           wished ? 'bg-zred text-white' : 'bg-black/55 text-white opacity-0 group-hover:opacity-100 max-md:opacity-100 hover:bg-zred',
+          low && 'top-12',
         )}
       >
         <Heart size={16} fill={wished ? 'currentColor' : 'none'} />
@@ -70,6 +89,7 @@ export default function ProductCard({ product, compact }: { product: Product; co
           {product.isJersey && <span className="text-[11px] text-neutral-500">base · up to {bdt(product.basePrice + settings.surchargeXXXL)} (XXXL)</span>}
         </div>
       </div>
+      {quick && <QuickView product={product} onClose={() => setQuick(false)} />}
     </div>
   )
 }
