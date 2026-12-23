@@ -1,0 +1,247 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/oswald';
+@import '@fontsource/anton';
+@import '@fontsource/noto-sans-bengali/400.css';
+
+@theme {
+  --font-sans: 'Inter Variable', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
+  --font-cond: 'Oswald Variable', 'Inter Variable', 'Noto Sans Bengali', sans-serif;
+  --font-display: 'Anton', 'Oswald Variable', 'Noto Sans Bengali', sans-serif;
+
+  --color-ink: #0a0a0c;
+  --color-charcoal: #131317;
+  --color-panel: #1b1b21;
+  --color-panel2: #232329;
+  --color-line: rgba(255, 255, 255, 0.08);
+  --color-zred: #e5152c;
+  --color-zred-dark: #b30d22;
+  --color-zred-glow: rgba(229, 21, 44, 0.35);
+  --color-cream: #f4f2ee;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply bg-ink text-white font-sans antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-zred);
+  color: #fff;
+}
+
+/* ---------- scrollbars ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #333 transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2e2e35;
+  border-radius: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ---------- typography helpers ---------- */
+.h-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+.h-cond {
+  font-family: var(--font-cond);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.section-label {
+  @apply font-cond text-[11px] md:text-xs font-semibold uppercase tracking-[0.35em] text-zred;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.section-label::before {
+  content: '';
+  width: 26px;
+  height: 2px;
+  background: var(--color-zred);
+}
+
+/* ---------- buttons ---------- */
+.btn {
+  @apply inline-flex items-center justify-center gap-2 font-cond uppercase tracking-wider text-sm font-semibold px-6 py-3 transition-all duration-200 select-none cursor-pointer;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.btn-red {
+  @apply bg-zred text-white;
+}
+.btn-red:hover {
+  background: #ff2439;
+  box-shadow: 0 6px 24px -6px var(--color-zred-glow);
+}
+.btn-white {
+  @apply bg-white text-ink;
+}
+.btn-white:hover {
+  background: var(--color-zred);
+  color: #fff;
+}
+.btn-ghost {
+  @apply text-white;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+}
+.btn-ghost:hover {
+  box-shadow: inset 0 0 0 1.5px #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.btn-dark {
+  @apply bg-panel text-white;
+}
+.btn-dark:hover {
+  background: var(--color-panel2);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---------- cards & chips ---------- */
+.card {
+  @apply bg-panel border border-line;
+}
+.chip {
+  @apply inline-flex items-center gap-1.5 font-cond uppercase text-[11px] font-semibold tracking-widest px-2.5 py-1;
+}
+
+/* ---------- inputs ---------- */
+.field {
+  @apply w-full bg-charcoal border border-line px-4 py-3 text-sm text-white placeholder:text-neutral-500 outline-none transition-all;
+}
+.field:focus {
+  border-color: var(--color-zred);
+  box-shadow: 0 0 0 3px rgba(229, 21, 44, 0.15);
+}
+select.field {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%23999' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+/* ---------- ticker ---------- */
+@keyframes ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.ticker-track {
+  animation: ticker 30s linear infinite;
+  will-change: transform;
+}
+.ticker-track:hover {
+  animation-play-state: paused;
+}
+
+/* ---------- reveal on scroll ---------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- hero / imagery ---------- */
+.img-fade {
+  mask-image: linear-gradient(to bottom, black 62%, transparent 100%);
+}
+.hero-vignette {
+  background:
+    radial-gradient(120% 90% at 70% 20%, rgba(229, 21, 44, 0.16), transparent 55%),
+    linear-gradient(to right, rgba(10, 10, 12, 0.92) 0%, rgba(10, 10, 12, 0.55) 45%, rgba(10, 10, 12, 0.25) 100%),
+    linear-gradient(to top, #0a0a0c 2%, transparent 40%);
+}
+
+/* ---------- misc ---------- */
+.stripe-bg {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.025) 0 2px,
+    transparent 2px 14px
+  );
+}
+.num-font {
+  font-family: var(--font-display);
+}
+@keyframes floatUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.toast-in {
+  animation: floatUp 0.25s ease-out;
+}
+@keyframes pulseDot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+.pulse-dot {
+  animation: pulseDot 1.6s ease-in-out infinite;
+}
+
+@keyframes fadeSlide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hero-line {
+  animation: fadeSlide 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
