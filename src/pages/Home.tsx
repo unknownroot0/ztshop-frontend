@@ -1,12 +1,14 @@
 import {  useMemo, useState  } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Trophy, Shield, Sparkles, ChevronLeft, ChevronRight, Quote, Printer, Truck, BadgeCheck } from 'lucide-react'
+import { ArrowRight, Trophy, Shield, Sparkles, ChevronLeft, ChevronRight, Quote, Printer, Truck, BadgeCheck, Zap } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { TESTIMONIALS } from '../lib/data'
 import { cx } from '../lib/utils'
 import { useReveal } from '../hooks/useReveal'
+import { useCountdown } from '../hooks/useCountdown'
 import ProductCard from '../components/ProductCard'
 import ProductVisual from '../components/ProductVisual'
+import RecentStrip from '../components/RecentStrip'
 import RatingStars from '../components/RatingStars'
 
 /* ================= HERO ================= */
@@ -101,6 +103,7 @@ function ShopByClubs() {
 function Featured() {
   const { products } = useStore()
   const [tab, setTab] = useState<'featured' | 'trending' | 'new'>('featured')
+  const countdown = useCountdown()
   const list = products.filter((p) =>
     tab === 'featured' ? p.featured : tab === 'trending' ? p.trending : p.badge === 'NEW',
   ).slice(0, 8)
@@ -114,13 +117,18 @@ function Featured() {
             <span className="section-label">The jersey drop</span>
             <h2 className="h-display mt-3 text-4xl md:text-6xl">Featured & <span className="text-zred">Trending</span></h2>
           </div>
-          <div className="flex border border-line">
-            {(['featured', 'trending', 'new'] as const).map((t) => (
-              <button key={t} onClick={() => setTab(t)}
-                className={cx('px-5 py-2.5 font-cond text-xs font-semibold uppercase tracking-widest transition-all', tab === t ? 'bg-zred text-white' : 'text-neutral-400 hover:text-white')}>
-                {t}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="flash-chip chip border border-zred/50 bg-zred/10 text-zred">
+              <Zap size={12} /> Flash sale ends in <span className="num-font tabular ml-1 text-white">{countdown}</span>
+            </span>
+            <div className="flex border border-line">
+              {(['featured', 'trending', 'new'] as const).map((t) => (
+                <button key={t} onClick={() => setTab(t)}
+                  className={cx('px-5 py-2.5 font-cond text-xs font-semibold uppercase tracking-widest transition-all', tab === t ? 'bg-zred text-white' : 'text-neutral-400 hover:text-white')}>
+                  {t}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <div className="reveal mt-10 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4">
@@ -418,6 +426,7 @@ export default function Home() {
       <Retro />
       <Customization />
       <PromoBanners />
+      <RecentStrip title="Back In Your Locker" />
       <Testimonials />
       <Values />
     </>

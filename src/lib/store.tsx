@@ -1,10 +1,10 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  Product, User, CartItem, Order, Coupon, Settings, Review, Banner, LogEntry, Address, Category,
+  Product, User, CartItem, Order, Coupon, Settings, Review, Banner, LogEntry, Address, Category, AdminRole, AdminSection,
 } from './types'
 import {
-  PRODUCTS, SEED_REVIEWS, SEED_COUPONS, SEED_SETTINGS, SEED_BANNERS, SEED_USERS, SEED_ORDERS, SEED_LOGS,
+  PRODUCTS, SEED_REVIEWS, SEED_COUPONS, SEED_SETTINGS, SEED_BANNERS, SEED_USERS, SEED_ORDERS, SEED_LOGS, ROLE_PERMISSIONS,
 } from './data'
 import { uid, nextOrderId, lineTotal } from './utils'
 
@@ -54,10 +54,16 @@ interface Store {
   register: (name: string, email: string, phone: string, password: string) => { ok: boolean; error?: string }
   logout: () => void
   updateProfile: (patch: Partial<User>) => void
+  addUser: (u: User) => void
+  updateUser: (id: string, patch: Partial<User>) => void
+  deleteUser: (id: string) => void
   addAddress: (a: Omit<Address, 'id'>) => void
   deleteAddress: (id: string) => void
   setDefaultAddress: (id: string) => void
   changePassword: (current: string, next: string) => { ok: boolean; error?: string }
+  // admin rbac
+  adminRole: AdminRole
+  canAccess: (section: AdminSection) => boolean
   // orders
   orders: Order[]
   placeOrder: (o: Omit<Order, 'id' | 'timeline' | 'createdAt'>) => Order
@@ -90,6 +96,9 @@ interface Store {
   // toasts
   toasts: Toast[]
   toast: (msg: string, kind?: Toast['kind']) => void
+  // recently viewed
+  recent: string[]
+  pushRecent: (id: string) => void
   // admin session flag
   adminUnlocked: boolean
   unlockAdmin: () => void
@@ -101,7 +110,7 @@ const LS = {
   products: 'zt_products', settings: 'zt_settings', cart: 'zt_cart', wishlist: 'zt_wishlist',
   users: 'zt_users', session: 'zt_session', orders: 'zt_orders', coupons: 'zt_coupons',
   reviews: 'zt_reviews', newsletter: 'zt_newsletter', banners: 'zt_banners', logs: 'zt_logs',
-  adminUnlocked: 'zt_admin_unlocked', reviewsHidden: 'zt_reviews_hidden',
+  adminUnlocked: 'zt_admin_unlocked', reviewsHidden: 'zt_reviews_hidden', recent: 'zt_recent',
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -130,6 +139,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [banners, setBanners] = useState<Banner[]>(() => load(LS.banners, SEED_BANNERS))
   const [logs, setLogs] = useState<LogEntry[]>(() => load(LS.logs, SEED_LOGS))
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => load(LS.adminUnlocked, false))
+  const [recent, setRecent] = useState<string[]>(() => load(LS.recent, []))
   const [toasts, setToasts] = useState<Toast[]>([])
   const toastTimer = useRef<number[]>([])
 
@@ -147,6 +157,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => save(LS.logs, logs), [logs])
   useEffect(() => save(LS.settings, settings), [settings])
   useEffect(() => save(LS.adminUnlocked, adminUnlocked), [adminUnlocked])
+  useEffect(() => save(LS.recent, recent), [recent])
 
   const toast = (msg: string, kind: Toast['kind'] = 'ok') => {
     const t = { id: uid('t'), msg, kind }
@@ -230,6 +241,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const logout = () => setSessionId(null)
   const updateProfile = (patch: Partial<User>) =>
     setUsers((prev) => prev.map((u) => (u.id === sessionId ? { ...u, ...patch } : u)))
+  const addUser = (u: User) => setUsers((prev) => [...prev, u])
+  const updateUser = (id: string, patch: Partial<User>) =>
+    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)))
+  const deleteUser = (id: string) => {
+    setUsers((prev) => prev.filter((u) => u.id !== id))
+    if (sessionId === id) setSessionId(null)
+  }
   const addAddress = (a: Omit<Address, 'id'>) =>
     setUsers((prev) => prev.map((u) => (u.id === sessionId ? { ...u, addresses: [...u.addresses, { ...a, id: uid('a-') }] } : u)))
   const deleteAddress = (id: string) =>
@@ -308,12 +326,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setLogs((prev) => [{ id: uid('l-'), ts: new Date().toISOString(), user: session?.email ?? 'admin@zerotwoshop.com', action, detail }, ...prev].slice(0, 200))
   const clearLogs = () => setLogs([])
 
+  // ---------- recently viewed ----------
+  const pushRecent = (id: string) =>
+    setRecent((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, 8))
+
+  // ---------- admin rbac ----------
+  const adminRole: AdminRole = session?.role === 'admin'
+    ? (session.adminRole ?? 'super_admin')
+    : 'viewer'
+  const canAccess = (section: AdminSection) => ROLE_PERMISSIONS[adminRole]?.includes(section) ?? false
+
   const value: Store = {
     products, upsertProduct, deleteProduct, resetProducts, productBySlugOrId,
     settings, updateSettings,
     cart, addToCart, updateCartQty, removeCartItem, clearCart, cartCount, cartSubtotal,
     wishlist, toggleWishlist, inWishlist,
-    users, session, login, register, logout, updateProfile, addAddress, deleteAddress, setDefaultAddress, changePassword,
+    users, session, login, register, logout, updateProfile, addUser, updateUser, deleteUser,
+    addAddress, deleteAddress, setDefaultAddress, changePassword,
+    adminRole, canAccess,
     orders, placeOrder, setOrderStatus,
     coupons, saveCoupon, deleteCoupon, validateCoupon, applyCouponUse,
     reviews: reviews.filter((r) => !reviewsHidden.includes(r.id)),
@@ -324,6 +354,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     banners, saveBanner, deleteBanner,
     logs, addLog, clearLogs,
     toasts, toast,
+    recent, pushRecent,
     adminUnlocked, unlockAdmin: () => setAdminUnlocked(true),
   }
 

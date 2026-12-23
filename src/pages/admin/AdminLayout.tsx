@@ -2,30 +2,43 @@ import React, { useState } from 'react'
 import { NavLink, Outlet, Link, Navigate, useLocation } from 'react-router-dom'
 import {
   LayoutDashboard, Package, Shapes, SlidersVertical, Boxes, ShoppingCart, Users, TicketPercent,
-  Image, Star, Mail, Truck, CreditCard, Settings, UserCog, ScrollText, LogOut, Store as StoreIcon, ChevronRight,
+  Image, Star, Mail, Truck, CreditCard, Settings, UserCog, ScrollText, LogOut, Store as StoreIcon,
+  ChevronRight, ShieldAlert, Lock,
 } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { cx } from '../../lib/utils'
+import { ADMIN_ROLES, roleLabel, SECTION_LABELS } from '../../lib/data'
+import type { AdminSection } from '../../lib/types'
 import Toasts from '../../components/Toasts'
 import { PageHead } from './ui'
 
-const NAV = [
-  { to: '/admin', end: true, label: 'Overview', icon: LayoutDashboard },
-  { to: '/admin/products', label: 'Products', icon: Package },
-  { to: '/admin/categories', label: 'Categories & Teams', icon: Shapes },
-  { to: '/admin/variations', label: 'Size Pricing', icon: SlidersVertical },
-  { to: '/admin/inventory', label: 'Inventory', icon: Boxes },
-  { to: '/admin/orders', label: 'Orders', icon: ShoppingCart },
-  { to: '/admin/customers', label: 'Customers', icon: Users },
-  { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
-  { to: '/admin/banners', label: 'Banners & Homepage', icon: Image },
-  { to: '/admin/reviews', label: 'Reviews', icon: Star },
-  { to: '/admin/newsletter', label: 'Newsletter', icon: Mail },
-  { to: '/admin/shipping', label: 'Shipping', icon: Truck },
-  { to: '/admin/payments', label: 'Payments', icon: CreditCard },
-  { to: '/admin/settings', label: 'Store Settings', icon: Settings },
-  { to: '/admin/users', label: 'Admin Users', icon: UserCog },
-  { to: '/admin/logs', label: 'Activity Logs', icon: ScrollText },
+const NAV: { to: string; end?: boolean; label: string; icon: React.ElementType; section: AdminSection }[] = [
+  { to: '/admin', end: true, label: 'Overview', icon: LayoutDashboard, section: 'overview' },
+  { to: '/admin/products', label: 'Products', icon: Package, section: 'products' },
+  { to: '/admin/categories', label: 'Categories & Teams', icon: Shapes, section: 'categories' },
+  { to: '/admin/variations', label: 'Size Pricing', icon: SlidersVertical, section: 'variations' },
+  { to: '/admin/inventory', label: 'Inventory', icon: Boxes, section: 'inventory' },
+  { to: '/admin/orders', label: 'Orders', icon: ShoppingCart, section: 'orders' },
+  { to: '/admin/customers', label: 'Customers', icon: Users, section: 'customers' },
+  { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent, section: 'coupons' },
+  { to: '/admin/banners', label: 'Banners & Homepage', icon: Image, section: 'banners' },
+  { to: '/admin/reviews', label: 'Reviews', icon: Star, section: 'reviews' },
+  { to: '/admin/newsletter', label: 'Newsletter', icon: Mail, section: 'newsletter' },
+  { to: '/admin/shipping', label: 'Shipping', icon: Truck, section: 'shipping' },
+  { to: '/admin/payments', label: 'Payments', icon: CreditCard, section: 'payments' },
+  { to: '/admin/settings', label: 'Store Settings', icon: Settings, section: 'settings' },
+  { to: '/admin/users', label: 'Admin Users', icon: UserCog, section: 'users' },
+  { to: '/admin/logs', label: 'Activity Logs', icon: ScrollText, section: 'logs' },
+]
+
+const DEMO_ACCOUNTS = [
+  { email: 'admin@zerotwoshop.com', role: 'Super Admin' },
+  { email: 'manager@zerotwoshop.com', role: 'Store Manager' },
+  { email: 'catalog@zerotwoshop.com', role: 'Product Manager' },
+  { email: 'orders@zerotwoshop.com', role: 'Order Manager' },
+  { email: 'content@zerotwoshop.com', role: 'Content Editor' },
+  { email: 'support@zerotwoshop.com', role: 'Support Agent' },
+  { email: 'viewer@zerotwoshop.com', role: 'Viewer' },
 ]
 
 function AdminLogin() {
@@ -62,7 +75,20 @@ function AdminLogin() {
             <button className="btn btn-red w-full !py-3.5">Enter Admin Panel</button>
           </div>
           <div className="mt-5 border border-dashed border-zred/40 bg-zred/5 p-3.5 text-xs text-neutral-400">
-            Demo access: <button type="button" onClick={() => { setEmail('admin@zerotwoshop.com'); setPassword('admin123') }} className="text-white underline underline-offset-4">admin@zerotwoshop.com / admin123</button>
+            Demo access — every role uses password <button type="button" onClick={() => { setEmail('admin@zerotwoshop.com'); setPassword('admin123') }} className="text-white underline underline-offset-4">admin123</button>. Sign in as:
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+              {DEMO_ACCOUNTS.map((a) => (
+                <button
+                  key={a.email}
+                  type="button"
+                  onClick={() => { setEmail(a.email); setPassword('admin123'); setError('') }}
+                  className="flex items-center justify-between border border-line bg-charcoal px-2.5 py-1.5 text-left text-[11px] transition-colors hover:border-zred/60"
+                >
+                  <span className="text-white">{a.role}</span>
+                  <span className="text-neutral-500">→</span>
+                </button>
+              ))}
+            </div>
           </div>
           <Link to="/" className="mt-5 block text-center text-xs text-neutral-500 hover:text-zred">← Back to storefront</Link>
         </form>
@@ -71,16 +97,54 @@ function AdminLogin() {
   )
 }
 
+function AccessDenied({ section }: { section: AdminSection }) {
+  return (
+    <div className="mx-auto max-w-lg py-16 text-center">
+      <span className="mx-auto grid h-16 w-16 place-items-center border border-zred/40 bg-zred/10 text-zred"><Lock size={30} /></span>
+      <h1 className="h-display mt-6 text-4xl">Access <span className="text-zred">Restricted</span></h1>
+      <p className="mt-3 text-sm leading-relaxed text-neutral-400">
+        Your role does not include permission for <b className="text-white">“{SECTION_LABELS[section]}”</b>.
+        Super Admin can grant access from Admin Users → Roles &amp; Permissions.
+      </p>
+      <div className="mt-8 flex justify-center gap-3">
+        <Link to="/admin" className="btn btn-red">Back to Overview</Link>
+        <Link to="/admin/users" className="btn btn-ghost">View permissions</Link>
+      </div>
+    </div>
+  )
+}
 
 export default function AdminLayout() {
-  const { session, logout, toast } = useStore()
+  const { session, logout, toast, adminRole, canAccess, updateUser, addLog } = useStore()
   const location = useLocation()
 
   if (!session) return <AdminLogin />
   if (session.role !== 'admin') return <Navigate to="/" replace />
+  if (session.adminStatus === 'suspended') {
+    return (
+      <div className="grid min-h-screen place-items-center bg-ink px-4 text-center">
+        <div className="max-w-md">
+          <span className="mx-auto grid h-16 w-16 place-items-center border border-red-500/40 bg-red-500/10 text-red-400"><ShieldAlert size={30} /></span>
+          <h1 className="h-display mt-6 text-4xl">Account <span className="text-zred">Suspended</span></h1>
+          <p className="mt-3 text-sm text-neutral-400">This admin account has been suspended by a Super Admin. Access to the console is blocked.</p>
+          <button onClick={() => { logout(); toast('Signed out') }} className="btn btn-red mt-8">Sign out</button>
+        </div>
+      </div>
+    )
+  }
 
-  const current = NAV.find((n) => n.to === location.pathname)
+  const allowedNav = NAV.filter((n) => canAccess(n.section))
+  const current = allowedNav.find((n) => n.to === location.pathname)
+    ?? allowedNav.find((n) => location.pathname.startsWith(n.to) && n.to !== '/admin')
+  const requested = NAV.find((n) => n.to === location.pathname)
     ?? NAV.find((n) => location.pathname.startsWith(n.to) && n.to !== '/admin')
+  const denied = requested && !canAccess(requested.section)
+
+  const switchRole = (role: string) => {
+    updateUser(session.id, { adminRole: role as never })
+    addLog('user.role_switch', `${session.email} switched demo role → ${roleLabel(role as never)}`)
+    toast(`Now viewing as ${roleLabel(role as never)}`, 'info')
+  }
 
   return (
     <div className="flex min-h-screen bg-ink">
@@ -93,8 +157,14 @@ export default function AdminLayout() {
             <span className="block font-cond text-[9px] font-semibold uppercase tracking-[0.35em] text-zred">Admin Console</span>
           </span>
         </Link>
+        <div className="border-b border-line px-5 py-3">
+          <span className="font-cond text-[9px] uppercase tracking-[0.3em] text-neutral-500">Active role</span>
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="chip bg-zred/15 text-zred !text-[10px]"><ShieldAlert size={11} /> {roleLabel(adminRole)}</span>
+          </div>
+        </div>
         <nav className="flex-1 overflow-y-auto p-3">
-          {NAV.map((item) => (
+          {allowedNav.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -107,6 +177,16 @@ export default function AdminLayout() {
               <item.icon size={15} /> {item.label}
             </NavLink>
           ))}
+          {NAV.length > allowedNav.length && (
+            <div className="mt-3 border-t border-dashed border-line px-3 pt-3">
+              <span className="font-cond text-[9px] uppercase tracking-[0.3em] text-neutral-600">Locked · {NAV.length - allowedNav.length} section{NAV.length - allowedNav.length > 1 ? 's' : ''}</span>
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {NAV.filter((n) => !canAccess(n.section)).map((n) => (
+                  <span key={n.to} className="chip bg-white/5 text-[9px] text-neutral-600 line-through">{n.label}</span>
+                ))}
+              </div>
+            </div>
+          )}
         </nav>
         <div className="border-t border-line p-4">
           <Link to="/" className="flex items-center gap-2 text-xs text-neutral-400 hover:text-zred"><StoreIcon size={14} /> View storefront</Link>
@@ -119,7 +199,7 @@ export default function AdminLayout() {
         {/* mobile nav */}
         <div className="border-b border-line bg-charcoal px-4 py-3 max-lg:sticky max-lg:top-0 max-lg:z-40 max-lg:block lg:hidden">
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
-            {NAV.map((item) => (
+            {allowedNav.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end}
                 className={({ isActive }) => cx('chip whitespace-nowrap border', isActive ? 'border-zred bg-zred text-white' : 'border-line text-neutral-400')}>
                 {item.label}
@@ -135,12 +215,20 @@ export default function AdminLayout() {
           </div>
           <div className="flex items-center gap-3">
             <span className="chip bg-emerald-500/15 text-emerald-400"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot" /> Live demo</span>
-            <span className="text-xs text-neutral-500">{session.email}</span>
+            <select
+              value={adminRole}
+              onChange={(e) => switchRole(e.target.value)}
+              className="field !w-44 !py-1.5 text-xs"
+              title="Demo role switcher — instantly preview the console as another role"
+            >
+              {ADMIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+            </select>
+            <span className="hidden text-xs text-neutral-500 xl:block">{session.email}</span>
           </div>
         </header>
 
         <main className="flex-1 p-6 max-md:p-4">
-          <Outlet />
+          {denied ? <AccessDenied section={requested!.section} /> : <Outlet />}
         </main>
         <footer className="border-t border-line px-6 py-4 text-xs text-neutral-600">
           ZERO TWO SHOP admin prototype · all data is demonstration data stored in your browser.

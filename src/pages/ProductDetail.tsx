@@ -5,6 +5,7 @@ import { useStore } from '../lib/store'
 import { bdt, cx, lineTotal, unitPrice } from '../lib/utils'
 import ProductVisual from '../components/ProductVisual'
 import RatingStars from '../components/RatingStars'
+import RecentStrip from '../components/RecentStrip'
 import { Badge } from '../components/ProductCard'
 import type { Size, Version } from '../lib/types'
 
@@ -18,9 +19,14 @@ const VIEWS = [
 export default function ProductDetail() {
   const { slug } = useParams()
   const nav = useNavigate()
-  const { productBySlugOrId, settings, addToCart, toast, inWishlist, toggleWishlist, session, reviews, addReview } = useStore()
+  const { productBySlugOrId, settings, addToCart, toast, inWishlist, toggleWishlist, session, reviews, addReview, pushRecent } = useStore()
 
   const product = productBySlugOrId(slug ?? '')
+
+  useEffect(() => {
+    if (product) pushRecent(product.id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id])
   const [size, setSize] = useState<Size | undefined>(undefined)
   const [version, setVersion] = useState<Version>('fan')
   const [name, setName] = useState('')
@@ -325,6 +331,9 @@ export default function ProductDetail() {
 
       {/* ============ RELATED ============ */}
       <Related team={product.team} category={product.category} currentId={product.id} />
+
+      {/* ============ RECENTLY VIEWED ============ */}
+      <RecentStrip excludeId={product.id} title="Back In Your Locker" />
 
       {/* ============ REVIEWS ============ */}
       <section className="mt-16 border-t border-line pt-12">

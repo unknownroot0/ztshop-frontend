@@ -1,4 +1,46 @@
-import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, User, Order, LogEntry, Size } from './types'
+import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, User, Order, LogEntry, Size, AdminRole, AdminSection } from './types'
+
+/* ================= ADMIN RBAC ================= */
+export const SECTION_LABELS: Record<AdminSection, string> = {
+  overview: 'Overview',
+  products: 'Products',
+  categories: 'Categories & Teams',
+  variations: 'Size Pricing',
+  inventory: 'Inventory',
+  orders: 'Orders',
+  customers: 'Customers',
+  coupons: 'Coupons',
+  banners: 'Banners & Homepage',
+  reviews: 'Reviews',
+  newsletter: 'Newsletter',
+  shipping: 'Shipping',
+  payments: 'Payments',
+  settings: 'Store Settings',
+  users: 'Admin Users',
+  logs: 'Activity Logs',
+}
+
+export const ADMIN_ROLES: { id: AdminRole; label: string; short: string; desc: string }[] = [
+  { id: 'super_admin', label: 'Super Admin', short: 'SA', desc: 'Full control — including admin users, payments and store settings.' },
+  { id: 'store_manager', label: 'Store Manager', short: 'SM', desc: 'Runs the day-to-day store: catalog, orders, pricing, shipping and settings.' },
+  { id: 'product_manager', label: 'Product Manager', short: 'PM', desc: 'Owns the catalog: products, categories, size pricing and inventory.' },
+  { id: 'order_manager', label: 'Order Manager', short: 'OM', desc: 'Processes orders, customers and shipping — no catalog or settings access.' },
+  { id: 'content_editor', label: 'Content Editor', short: 'CE', desc: 'Curates the storefront: banners, homepage blocks, reviews and newsletter.' },
+  { id: 'support_agent', label: 'Support Agent', short: 'SU', desc: 'Helps customers: view orders, manage customers, moderate reviews.' },
+  { id: 'viewer', label: 'Viewer (read-only)', short: 'VR', desc: 'Dashboard visibility only — cannot change any data.' },
+]
+
+export const ROLE_PERMISSIONS: Record<AdminRole, AdminSection[]> = {
+  super_admin: ['overview', 'products', 'categories', 'variations', 'inventory', 'orders', 'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs'],
+  store_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'orders', 'customers', 'coupons', 'shipping', 'payments', 'settings', 'logs'],
+  product_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'logs'],
+  order_manager: ['overview', 'orders', 'customers', 'shipping', 'logs'],
+  content_editor: ['overview', 'banners', 'reviews', 'newsletter', 'logs'],
+  support_agent: ['overview', 'orders', 'customers', 'reviews', 'logs'],
+  viewer: ['overview'],
+}
+
+export const roleLabel = (r: AdminRole) => ADMIN_ROLES.find((x) => x.id === r)?.label ?? 'Admin'
 
 const BASE = 1290
 const JERSEY_SIZES: Size[] = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL']
@@ -190,8 +232,75 @@ export const SEED_USERS: User[] = [
     phone: '+880 1700-000000',
     password: 'admin123',
     role: 'admin',
+    adminRole: 'super_admin',
     addresses: [],
     createdAt: iso(400),
+  },
+  {
+    id: 'u-admin-2',
+    name: 'Farhana Rahman',
+    email: 'manager@zerotwoshop.com',
+    phone: '+880 1700-000101',
+    password: 'admin123',
+    role: 'admin',
+    adminRole: 'store_manager',
+    addresses: [],
+    createdAt: iso(310),
+  },
+  {
+    id: 'u-admin-3',
+    name: 'Imran Chowdhury',
+    email: 'catalog@zerotwoshop.com',
+    phone: '+880 1700-000102',
+    password: 'admin123',
+    role: 'admin',
+    adminRole: 'product_manager',
+    addresses: [],
+    createdAt: iso(260),
+  },
+  {
+    id: 'u-admin-4',
+    name: 'Sadia Islam',
+    email: 'orders@zerotwoshop.com',
+    phone: '+880 1700-000103',
+    password: 'admin123',
+    role: 'admin',
+    adminRole: 'order_manager',
+    addresses: [],
+    createdAt: iso(190),
+  },
+  {
+    id: 'u-admin-5',
+    name: 'Nayeem Sarkar',
+    email: 'content@zerotwoshop.com',
+    phone: '+880 1700-000104',
+    password: 'admin123',
+    role: 'admin',
+    adminRole: 'content_editor',
+    addresses: [],
+    createdAt: iso(120),
+  },
+  {
+    id: 'u-admin-6',
+    name: 'Tanjina Akter',
+    email: 'support@zerotwoshop.com',
+    phone: '+880 1700-000105',
+    password: 'admin123',
+    role: 'admin',
+    adminRole: 'support_agent',
+    addresses: [],
+    createdAt: iso(64),
+  },
+  {
+    id: 'u-admin-7',
+    name: 'Audit Viewer',
+    email: 'viewer@zerotwoshop.com',
+    phone: '+880 1700-000106',
+    password: 'admin123',
+    role: 'admin',
+    adminRole: 'viewer',
+    addresses: [],
+    createdAt: iso(20),
   },
   {
     id: 'u-1',
