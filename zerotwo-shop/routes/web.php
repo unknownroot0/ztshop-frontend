@@ -1,0 +1,70 @@
+<?php
+
+use App\Http\Controllers\PageController;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Storefront — every URL is an Inertia page served from resources/js/Pages
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/', [PageController::class, 'home'])->name('home');
+Route::get('/shop', [PageController::class, 'shop'])->name('shop');
+Route::get('/shop/{category}', [PageController::class, 'shop'])->name('shop.category');
+Route::get('/product/{slug}', [PageController::class, 'product'])->name('product.show');
+Route::get('/cart', [PageController::class, 'cart'])->name('cart');
+Route::get('/checkout', [PageController::class, 'checkout'])->name('checkout');
+Route::get('/wishlist', [PageController::class, 'wishlist'])->name('wishlist');
+Route::get('/track-order', [PageController::class, 'trackOrder'])->name('track-order');
+Route::get('/about', [PageController::class, 'about'])->name('about');
+Route::get('/contact', [PageController::class, 'contact'])->name('contact');
+Route::get('/faq', [PageController::class, 'faq'])->name('faq');
+Route::get('/login', [PageController::class, 'login'])->name('login');
+Route::get('/register', [PageController::class, 'register'])->name('register');
+
+/*
+|--------------------------------------------------------------------------
+| Customer account — the demo session lives on the client for now; protect
+| with ->middleware('auth') when Laravel authentication is enabled
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('account')->name('account.')->group(function () {
+    Route::get('/', [PageController::class, 'accountDashboard'])->name('dashboard');
+    Route::get('/profile', [PageController::class, 'accountProfile'])->name('profile');
+    Route::get('/addresses', [PageController::class, 'accountAddresses'])->name('addresses');
+    Route::get('/orders', [PageController::class, 'accountOrders'])->name('orders');
+    Route::get('/orders/{id}', [PageController::class, 'accountOrderDetail'])->name('orders.show');
+    Route::get('/wishlist', [PageController::class, 'accountWishlist'])->name('wishlist');
+    Route::get('/reviews', [PageController::class, 'accountReviews'])->name('reviews');
+    Route::get('/password', [PageController::class, 'accountPassword'])->name('password');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin console — demo RBAC resolves on the client; wire the real guard with
+| ->middleware(['auth', 'role']) + config/roles.php once auth is enabled
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', [PageController::class, 'adminOverview'])->name('overview');
+    Route::get('/products', [PageController::class, 'adminProducts'])->name('products');
+    Route::get('/categories', [PageController::class, 'adminCategories'])->name('categories');
+    Route::get('/variations', [PageController::class, 'adminVariations'])->name('variations');
+    Route::get('/inventory', [PageController::class, 'adminInventory'])->name('inventory');
+    Route::get('/orders', [PageController::class, 'adminOrders'])->name('orders');
+    Route::get('/customers', [PageController::class, 'adminCustomers'])->name('customers');
+    Route::get('/coupons', [PageController::class, 'adminCoupons'])->name('coupons');
+    Route::get('/banners', [PageController::class, 'adminBanners'])->name('banners');
+    Route::get('/reviews', [PageController::class, 'adminReviews'])->name('reviews');
+    Route::get('/newsletter', [PageController::class, 'adminNewsletter'])->name('newsletter');
+    Route::get('/shipping', [PageController::class, 'adminShipping'])->name('shipping');
+    Route::get('/payments', [PageController::class, 'adminPayments'])->name('payments');
+    Route::get('/settings', [PageController::class, 'adminSettings'])->name('settings');
+    Route::get('/users', [PageController::class, 'adminUsers'])->name('users');
+    Route::get('/logs', [PageController::class, 'adminLogs'])->name('logs');
+});
+
+Route::fallback([PageController::class, 'notFound']);
