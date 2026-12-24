@@ -1,5 +1,5 @@
 import React from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams } from '../../lib/router'
 import { ChevronRight, Package, Printer, Truck, CircleCheck, Home, CircleX } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { bdt, formatDateTime } from '../../lib/utils'

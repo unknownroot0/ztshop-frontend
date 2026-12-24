@@ -1,5 +1,5 @@
 import {  useEffect, useMemo, useRef, useState  } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from '../lib/router'
 import {
   Search, ShoppingBag, Heart, User, Menu, X, Phone, LayoutDashboard,
 } from 'lucide-react'

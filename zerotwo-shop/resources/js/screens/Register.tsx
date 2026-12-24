@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from '../lib/router'
 import { UserPlus, ArrowRight, ShieldCheck } from 'lucide-react'
 import { useStore } from '../lib/store'
 

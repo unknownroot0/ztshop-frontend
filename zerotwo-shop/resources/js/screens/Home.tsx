@@ -1,5 +1,5 @@
 import {  useMemo, useState  } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '../lib/router'
 import { ArrowRight, Trophy, Shield, Sparkles, ChevronLeft, ChevronRight, Quote, Printer, Truck, BadgeCheck, Zap } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { TESTIMONIALS } from '../lib/data'

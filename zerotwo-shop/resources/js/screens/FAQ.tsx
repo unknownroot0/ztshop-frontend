@@ -1,5 +1,5 @@
 import {  useState  } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '../lib/router'
 import { ChevronDown, ArrowRight } from 'lucide-react'
 import { FAQS } from '../lib/data'
 import { cx } from '../lib/utils'

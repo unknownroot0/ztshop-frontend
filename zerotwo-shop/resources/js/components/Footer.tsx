@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '../lib/router'
 import { ArrowRight, MapPin, Phone, Mail } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { CATEGORIES } from '../lib/data'

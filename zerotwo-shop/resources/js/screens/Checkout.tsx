@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from '../lib/router'
 import { CheckCircle2, CreditCard, Truck, ChevronLeft } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt, cx } from '../lib/utils'

@@ -1,5 +1,5 @@
 import {  useMemo  } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '../../lib/router'
 import {
   ShoppingCart, TrendingUp, Users, Package, Wallet, AlertTriangle, ArrowRight,
 } from 'lucide-react'

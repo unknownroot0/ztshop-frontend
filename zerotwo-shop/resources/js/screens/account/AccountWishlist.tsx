@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '../../lib/router'
 import { useStore } from '../../lib/store'
 import ProductVisual from '../../components/ProductVisual'
 import RatingStars from '../../components/RatingStars'

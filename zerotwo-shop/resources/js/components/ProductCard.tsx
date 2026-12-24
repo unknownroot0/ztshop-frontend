@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '../lib/router'
 import { Heart, Eye } from 'lucide-react'
 import type { Product } from '../lib/types'
 import { useStore } from '../lib/store'

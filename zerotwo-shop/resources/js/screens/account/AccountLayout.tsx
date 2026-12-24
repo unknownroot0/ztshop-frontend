@@ -1,4 +1,5 @@
-import { NavLink, Outlet, Navigate, Link } from 'react-router-dom'
+import type { ReactNode } from 'react'
+import { NavLink, Navigate, Link } from '../../lib/router'
 import {
   LayoutDashboard, User, MapPin, Package, Heart, Star, KeyRound, LogOut, ShoppingBag,
 } from 'lucide-react'
@@ -16,7 +17,7 @@ const ITEMS = [
   { to: '/account/password', label: 'Password', icon: KeyRound },
 ]
 
-export default function AccountLayout() {
+export default function AccountLayout({ children }: { children: ReactNode }) {
   const { session, logout, toast } = useStore()
 
   if (!session) return <Navigate to="/login" replace />
@@ -70,7 +71,7 @@ export default function AccountLayout() {
           </div>
         </aside>
 
-        <div><Outlet /></div>
+        <div>{children}</div>
       </div>
       <Toasts />
     </div>

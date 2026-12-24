@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from '../lib/router'
 import { Heart, ShoppingBag, ChevronRight, Truck, RotateCcw, Printer, ShieldCheck, Star } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt, cx, lineTotal, unitPrice } from '../lib/utils'

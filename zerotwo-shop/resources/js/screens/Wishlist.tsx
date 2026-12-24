@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '../lib/router'
 import { Heart, ShoppingBag, ArrowRight } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt } from '../lib/utils'

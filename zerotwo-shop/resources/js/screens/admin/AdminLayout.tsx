@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { NavLink, Outlet, Link, Navigate, useLocation } from 'react-router-dom'
+import { NavLink, Link, Navigate, useLocation } from '../../lib/router'
 import {
   LayoutDashboard, Package, Shapes, SlidersVertical, Boxes, ShoppingCart, Users, TicketPercent,
   Image, Star, Mail, Truck, CreditCard, Settings, UserCog, ScrollText, LogOut, Store as StoreIcon,
@@ -114,7 +114,7 @@ function AccessDenied({ section }: { section: AdminSection }) {
   )
 }
 
-export default function AdminLayout() {
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { session, logout, toast, adminRole, canAccess, updateUser, addLog } = useStore()
   const location = useLocation()
 
@@ -228,7 +228,7 @@ export default function AdminLayout() {
         </header>
 
         <main className="flex-1 p-6 max-md:p-4">
-          {denied ? <AccessDenied section={requested!.section} /> : <Outlet />}
+          {denied ? <AccessDenied section={requested!.section} /> : children}
         </main>
         <footer className="border-t border-line px-6 py-4 text-xs text-neutral-600">
           ZERO TWO SHOP admin prototype · all data is demonstration data stored in your browser.

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '../lib/router'
 import { Target, Gem, Users, Store, Flame, ArrowRight } from 'lucide-react'
 import { useReveal } from '../hooks/useReveal'
 

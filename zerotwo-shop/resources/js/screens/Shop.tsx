@@ -1,5 +1,5 @@
 import {  useMemo, useState, useEffect  } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from '../lib/router'
 import { SlidersHorizontal, X, ChevronRight } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { CATEGORIES } from '../lib/data'

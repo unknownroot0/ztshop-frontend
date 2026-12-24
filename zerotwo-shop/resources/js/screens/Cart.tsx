@@ -1,5 +1,5 @@
 import {  useState  } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from '../lib/router'
 import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, Printer, Tag } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt, lineTotal, cx } from '../lib/utils'
