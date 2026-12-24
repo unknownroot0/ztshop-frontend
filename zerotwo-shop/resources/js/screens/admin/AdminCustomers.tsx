@@ -1,8 +1,8 @@
 import {  useMemo, useState  } from 'react'
-import { Search, Trash2, User } from 'lucide-react'
+import { Search, Trash2, User, Users } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { bdt, formatDate } from '../../lib/utils'
-import { Modal, PageHead, TH, TD, TableWrap } from './ui'
+import { PageHead, TH, TD, TableWrap, Drawer, EmptyState, EmptyRow } from './ui'
 import type { User as U } from '../../lib/types'
 
 export default function AdminCustomers() {
@@ -58,12 +58,16 @@ export default function AdminCustomers() {
               </tr>
             )
           })}
-          {list.length === 0 && <tr><TD className="p-6 text-center text-neutral-500">No customers found.</TD></tr>}
+          {list.length === 0 && (
+            <EmptyRow colSpan={7}>
+              <EmptyState icon={Users} compact title="No customers found" desc="Try a different search term. Registered storefront customers appear here." />
+            </EmptyRow>
+          )}
         </tbody>
       </TableWrap>
 
       {view && (
-        <Modal open onClose={() => setView(null)} title={`Customer — ${view.name}`}>
+        <Drawer open onClose={() => setView(null)} title={`Customer — ${view.name}`}>
           <div className="flex items-center gap-4">
             <span className="grid h-14 w-14 place-items-center bg-zred font-display text-xl">{view.name.slice(0, 2).toUpperCase()}</span>
             <div>
@@ -99,7 +103,7 @@ export default function AdminCustomers() {
               <Trash2 size={13} /> Delete account
             </button>
           </div>
-        </Modal>
+        </Drawer>
       )}
     </div>
   )

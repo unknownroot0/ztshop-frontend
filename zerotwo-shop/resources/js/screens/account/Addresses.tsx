@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { MapPin, Plus, Trash2, Star } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { cx } from '../../lib/utils'
+import { ConfirmDialog, EmptyState } from '../../components/ui'
 
 const BLANK = { label: 'Home', name: '', phone: '', line1: '', area: '', city: 'Dhaka', postcode: '1212' }
 
@@ -9,6 +10,7 @@ export default function Addresses() {
   const { session, addAddress, deleteAddress, setDefaultAddress, toast } = useStore()
   const [form, setForm] = useState({ ...BLANK, name: session!.name, phone: session!.phone })
   const [show, setShow] = useState(false)
+  const [confirming, setConfirming] = useState<string | null>(null)
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
 
   const save = (e: React.FormEvent) => {
@@ -70,7 +72,10 @@ export default function Addresses() {
 
       <div className="grid gap-4 md:grid-cols-2">
         {session!.addresses.length === 0 && (
-          <p className="card col-span-2 p-8 text-center text-sm text-neutral-500">No addresses saved yet.</p>
+          <div className="card col-span-2">
+            <EmptyState compact title="No addresses saved yet" desc="Add a delivery address so checkout is one click faster."
+              action={<button onClick={() => setShow(true)} className="btn btn-red !py-2">Add address</button>} />
+          </div>
         )}
         {session!.addresses.map((a) => (
           <div key={a.id} className={cx('card relative p-5', a.isDefault && 'border-zred/60')}>
@@ -90,13 +95,27 @@ export default function Addresses() {
                   <Star size={12} /> Make default
                 </button>
               )}
-              <button onClick={() => { deleteAddress(a.id); toast('Address removed') }} className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-zred">
+              <button onClick={() => setConfirming(a.id)} className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-zred">
                 <Trash2 size={12} /> Remove
               </button>
             </div>
           </div>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={!!confirming}
+        onClose={() => setConfirming(null)}
+        onConfirm={() => {
+          if (!confirming) return
+          deleteAddress(confirming)
+          toast('Address removed')
+          setConfirming(null)
+        }}
+        title="Remove this address?"
+        message="The saved address will be deleted from your address book. Orders already placed keep their delivery details."
+        confirmLabel="Remove address"
+      />
     </div>
   )
 }

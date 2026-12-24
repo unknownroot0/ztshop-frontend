@@ -4,7 +4,7 @@ import { useStore } from '../../lib/store'
 import { formatDate, cx, uid } from '../../lib/utils'
 import { ADMIN_ROLES, ROLE_PERMISSIONS, SECTION_LABELS, roleLabel } from '../../lib/data'
 import type { AdminRole, AdminSection, User } from '../../lib/types'
-import { Modal, PageHead, TH, TD, TableWrap, StatCard } from './ui'
+import { Modal, PageHead, TH, TD, TableWrap, StatCard, ConfirmDialog, Field } from './ui'
 
 const SECTION_ORDER: AdminSection[] = [
   'overview', 'products', 'categories', 'variations', 'inventory', 'orders', 'customers',
@@ -22,6 +22,8 @@ export default function AdminUsers() {
   const admins = users.filter((u) => u.role === 'admin')
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', role: 'support_agent' as AdminRole })
+  const [formErrors, setFormErrors] = useState<{ name?: string; email?: string }>({})
+  const [confirming, setConfirming] = useState<User | null>(null)
 
   const isSuper = adminRole === 'super_admin'
   const activeCount = admins.filter((a) => a.adminStatus !== 'suspended').length
@@ -38,9 +40,14 @@ export default function AdminUsers() {
 
   const addAdmin = () => {
     if (!canManage) { toast('Only a Super Admin can invite admins', 'warn'); return }
-    if (!form.name.trim() || !form.email.trim()) { toast('Fill in name and email', 'warn'); return }
+    const errs: typeof formErrors = {}
+    if (!form.name.trim()) errs.name = 'Full name is required.'
     const email = form.email.trim().toLowerCase()
-    if (users.some((u) => u.email.toLowerCase() === email)) { toast('Email already exists', 'warn'); return }
+    if (!form.email.trim()) errs.email = 'Email is required.'
+    else if (!/\S+@\S+\.\S+/.test(email)) errs.email = 'Enter a valid email address.'
+    else if (users.some((u) => u.email.toLowerCase() === email)) errs.email = 'This email already has an account.'
+    setFormErrors(errs)
+    if (Object.keys(errs).length > 0) return
     const u: User = {
       id: uid('u-'),
       name: form.name.trim(),
@@ -57,6 +64,7 @@ export default function AdminUsers() {
     addLog('admin.invite', `Invited ${email} as ${roleLabel(form.role)}`)
     toast(`${u.name} added as ${roleLabel(form.role)}`)
     setForm({ name: '', email: '', role: 'support_agent' })
+    setFormErrors({})
     setAdding(false)
   }
 
@@ -81,14 +89,20 @@ export default function AdminUsers() {
     toast(next === 'suspended' ? `${a.name} suspended` : `${a.name} reactivated`)
   }
 
+  // Deletion itself — guards already passed in requestRemove.
   const removeAdmin = (a: User) => {
-    if (!guard(a)) return
-    if ((a.adminRole ?? 'super_admin') === 'super_admin' && superAdmins.length <= 1) {
-      toast('Cannot remove the last Super Admin', 'warn'); return
-    }
     deleteUser(a.id)
     addLog('admin.remove', `Removed admin ${a.email}`)
     toast(`${a.name} removed from the team`)
+  }
+
+  const requestRemove = (a: User) => {
+    if (!canManage) { toast('Only a Super Admin can manage team accounts', 'warn'); return }
+    if (a.id === session?.id) { toast('You cannot change your own account here', 'warn'); return }
+    if ((a.adminRole ?? 'super_admin') === 'super_admin' && superAdmins.length <= 1) {
+      toast('Cannot remove the last Super Admin', 'warn'); return
+    }
+    setConfirming(a)
   }
 
   return (
@@ -180,7 +194,7 @@ export default function AdminUsers() {
                 <TD>
                   {canManage && !self && (
                     <button
-                      onClick={() => removeAdmin(a)}
+                      onClick={() => requestRemove(a)}
                       className="grid h-8 w-8 place-items-center border border-line text-neutral-500 transition-colors hover:border-red-500/50 hover:text-red-400"
                       title="Remove admin"
                     >
@@ -251,24 +265,40 @@ export default function AdminUsers() {
       </div>
 
       {adding && (
-        <Modal open onClose={() => setAdding(false)} title="Invite Admin User">
+        <Modal open onClose={() => { setAdding(false); setFormErrors({}) }} title="Invite Admin User">
           <div className="grid gap-4">
-            <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Full name" className="field" />
-            <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Email" className="field" type="email" />
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">Assign role</label>
+            <Field label="Full name" required error={formErrors.name}>
+              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Full name" className="field" />
+            </Field>
+            <Field label="Email" required error={formErrors.email}>
+              <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Email" className="field" type="email" />
+            </Field>
+            <Field label="Assign role">
               <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as AdminRole })} className="field">
                 {ADMIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label} — {r.desc}</option>)}
               </select>
-            </div>
+            </Field>
             <div className="flex items-center gap-2 text-xs text-neutral-500"><ShieldCheck size={13} className="text-zred" /> Demo password is admin123 · stored in this browser only.</div>
             <div className="flex gap-3">
               <button onClick={addAdmin} className="btn btn-red"><UserCog size={15} /> Create admin</button>
-              <button onClick={() => setAdding(false)} className="btn btn-ghost">Cancel</button>
+              <button onClick={() => { setAdding(false); setFormErrors({}) }} className="btn btn-ghost">Cancel</button>
             </div>
           </div>
         </Modal>
       )}
+
+      <ConfirmDialog
+        open={!!confirming}
+        onClose={() => setConfirming(null)}
+        onConfirm={() => {
+          if (!confirming) return
+          removeAdmin(confirming)
+          setConfirming(null)
+        }}
+        title="Remove this admin account?"
+        message={`${confirming?.name ?? ''} (${confirming?.email ?? ''}) loses console access immediately. Their customer account is also removed in this demo.`}
+        confirmLabel="Remove admin"
+      />
     </div>
   )
 }

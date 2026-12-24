@@ -1,7 +1,8 @@
 import { ScrollText, Trash2, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
 import { useStore } from '../../lib/store'
 import { formatDateTime, cx } from '../../lib/utils'
-import { PageHead, TH, TD, TableWrap } from './ui'
+import { PageHead, TH, TD, TableWrap, ConfirmDialog, EmptyState, EmptyRow } from './ui'
 
 const ACTION_COLORS: Record<string, string> = {
   'settings.update': 'bg-amber-500/15 text-amber-400',
@@ -21,13 +22,14 @@ const ACTION_COLORS: Record<string, string> = {
 
 export default function AdminLogs() {
   const { logs, clearLogs, toast } = useStore()
+  const [confirming, setConfirming] = useState(false)
   return (
     <div className="space-y-6">
       <PageHead
         title="Activity Logs"
         sub={`${logs.length} entries — every admin action in this demo session`}
         action={
-          <button onClick={() => { clearLogs(); toast('Activity log cleared') }} className="btn btn-dark !py-2.5">
+          <button onClick={() => setConfirming(true)} disabled={logs.length === 0} className="btn btn-dark !py-2.5">
             <Trash2 size={14} /> Clear log
           </button>
         }
@@ -52,12 +54,21 @@ export default function AdminLogs() {
             </tr>
           ))}
           {logs.length === 0 && (
-            <tr><TD className="p-8 text-center text-neutral-500">
-              <ScrollText size={28} className="mx-auto mb-2 text-neutral-600" /> No activity recorded yet — make a change in any admin module.
-            </TD></tr>
+            <EmptyRow colSpan={4}>
+              <EmptyState icon={ScrollText} compact title="No activity recorded yet" desc="Make a change in any admin module and it will appear here." />
+            </EmptyRow>
           )}
         </tbody>
       </TableWrap>
+
+      <ConfirmDialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => { clearLogs(); toast('Activity log cleared'); setConfirming(false) }}
+        title="Clear the activity log?"
+        message={`All ${logs.length} entries will be removed from this browser. New actions will start recording again immediately.`}
+        confirmLabel="Clear log"
+      />
     </div>
   )
 }

@@ -1,9 +1,9 @@
 import {  useMemo, useState  } from 'react'
-import { Plus, Pencil, Trash2, Search } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, PackageX } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { bdt, cx, uid } from '../../lib/utils'
 import ProductVisual from '../../components/ProductVisual'
-import { Modal, PageHead, TH, TD, TableWrap, Toggle } from './ui'
+import { Modal, PageHead, TH, TD, TableWrap, Toggle, ConfirmDialog, EmptyState, EmptyRow, Field } from './ui'
 import { CATEGORIES } from '../../lib/data'
 import type { Product, Category, Pattern, Size } from '../../lib/types'
 
@@ -23,6 +23,9 @@ export default function AdminProducts() {
   const [cat, setCat] = useState('')
   const [editing, setEditing] = useState<Product | null>(null)
   const [isNew, setIsNew] = useState(false)
+  const [confirming, setConfirming] = useState<Product | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [errors, setErrors] = useState<{ name?: string; basePrice?: string }>({})
 
   const list = useMemo(() => {
     let l = products
@@ -37,10 +40,22 @@ export default function AdminProducts() {
 
   const save = () => {
     if (!editing) return
+    const errs: typeof errors = {}
+    if (!editing.name.trim()) errs.name = 'Product name is required.'
+    if (!Number.isFinite(editing.basePrice) || editing.basePrice <= 0) errs.basePrice = 'Base price must be greater than ৳0.'
+    setErrors(errs)
+    if (Object.keys(errs).length > 0) return
     const p = { ...editing, slug: editing.slug || editing.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') }
     upsertProduct(p)
     setEditing(null)
     toast(isNew ? 'Product created' : 'Product updated')
+  }
+
+  const confirmDelete = () => {
+    if (!confirming) return
+    deleteProduct(confirming.id)
+    toast(`${confirming.name} deleted`)
+    setConfirming(null)
   }
 
   return (
@@ -60,7 +75,7 @@ export default function AdminProducts() {
           <option value="">All collections</option>
           {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <button onClick={() => { resetProducts(); toast('Demo catalog restored') }} className="btn btn-dark !py-2.5 text-xs">Restore demo catalog</button>
+        <button onClick={() => setConfirmReset(true)} className="btn btn-dark !py-2.5 text-xs">Restore demo catalog</button>
       </div>
 
       <TableWrap>
@@ -70,6 +85,17 @@ export default function AdminProducts() {
           </tr>
         </thead>
         <tbody>
+          {list.length === 0 && (
+            <EmptyRow colSpan={7}>
+              <EmptyState
+                icon={PackageX}
+                compact
+                title="No products match"
+                desc="Try a different search term or collection filter."
+                action={<button onClick={() => { setQ(''); setCat('') }} className="btn btn-dark !py-2">Clear filters</button>}
+              />
+            </EmptyRow>
+          )}
           {list.slice(0, 60).map((p) => (
             <tr key={p.id} className="border-b border-line/50 hover:bg-panel/50">
               <TD>
@@ -93,7 +119,7 @@ export default function AdminProducts() {
               <TD>
                 <div className="flex justify-end gap-1.5">
                   <button onClick={() => openEdit(p)} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-white" aria-label="Edit"><Pencil size={14} /></button>
-                  <button onClick={() => { deleteProduct(p.id); toast('Product deleted') }} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-zred" aria-label="Delete"><Trash2 size={14} /></button>
+                  <button onClick={() => setConfirming(p)} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-zred" aria-label="Delete"><Trash2 size={14} /></button>
                 </div>
               </TD>
             </tr>
@@ -105,43 +131,35 @@ export default function AdminProducts() {
       {editing && (
         <Modal open onClose={() => setEditing(null)} title={isNew ? 'New Product' : 'Edit Product'} wide>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className="mb-1.5 block text-xs text-neutral-500">Name</label>
+            <Field label="Name" required error={errors.name} className="sm:col-span-2">
               <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="field" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">Team</label>
+            </Field>
+            <Field label="Team" required>
               <input value={editing.team} onChange={(e) => setEditing({ ...editing, team: e.target.value })} className="field" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">Collection</label>
+            </Field>
+            <Field label="Collection">
               <select value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value as Category })} className="field">
                 {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">League / Group</label>
+            </Field>
+            <Field label="League / Group">
               <input value={editing.league} onChange={(e) => setEditing({ ...editing, league: e.target.value })} className="field" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">Type</label>
+            </Field>
+            <Field label="Type">
               <input value={editing.type} onChange={(e) => setEditing({ ...editing, type: e.target.value })} className="field" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">Base price (৳)</label>
+            </Field>
+            <Field label="Base price (৳)" hint="S/M/L/XL price — XXL/XXXL add the size surcharge" required error={errors.basePrice}>
               <input type="number" value={editing.basePrice} onChange={(e) => setEditing({ ...editing, basePrice: Number(e.target.value) })} className="field" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">Stock</label>
+            </Field>
+            <Field label="Stock">
               <input type="number" value={editing.stock} onChange={(e) => setEditing({ ...editing, stock: Number(e.target.value) })} className="field" />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">Badge</label>
+            </Field>
+            <Field label="Badge">
               <select value={editing.badge ?? ''} onChange={(e) => setEditing({ ...editing, badge: (e.target.value || undefined) as Product['badge'] })} className="field">
                 <option value="">None</option><option value="NEW">NEW</option><option value="HOT">HOT</option>
                 <option value="BESTSELLER">BESTSELLER</option><option value="LIMITED">LIMITED</option>
               </select>
-            </div>
+            </Field>
             <div className="flex items-end gap-6 pb-1">
               <Toggle checked={!!editing.featured} onChange={(v) => setEditing({ ...editing, featured: v })} label="Featured" />
               <Toggle checked={!!editing.trending} onChange={(v) => setEditing({ ...editing, trending: v })} label="Trending" />
@@ -198,6 +216,24 @@ export default function AdminProducts() {
           </div>
         </Modal>
       )}
+
+      <ConfirmDialog
+        open={!!confirming}
+        onClose={() => setConfirming(null)}
+        onConfirm={confirmDelete}
+        title="Delete this product?"
+        message={`“${confirming?.name ?? ''}” will be removed from the catalog and the storefront. This demo action cannot be undone.`}
+        confirmLabel="Delete product"
+      />
+
+      <ConfirmDialog
+        open={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        onConfirm={() => { resetProducts(); toast('Demo catalog restored'); setConfirmReset(false) }}
+        title="Restore the demo catalog?"
+        message="All products you created or edited in this browser will be discarded and the original demo catalog restored."
+        confirmLabel="Restore catalog"
+      />
     </div>
   )
 }

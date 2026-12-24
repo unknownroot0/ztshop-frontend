@@ -2,20 +2,21 @@ import {  useMemo  } from 'react'
 import { Link } from '../../lib/router'
 import {
   ShoppingCart, TrendingUp, Users, Package, Wallet, AlertTriangle, ArrowRight,
+  Plus, Ticket, Megaphone, Boxes, ScrollText, Activity,
 } from 'lucide-react'
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, Tooltip, CartesianGrid, BarChart, Bar, PieChart, Pie, Cell,
 } from 'recharts'
 import { useStore } from '../../lib/store'
-import { bdt, formatDate, cx } from '../../lib/utils'
-import { StatCard, PageHead, TH, TD, TableWrap } from './ui'
+import { bdt, formatDate, formatDateTime, cx } from '../../lib/utils'
+import { StatCard, PageHead, TH, TD, TableWrap, EmptyState } from './ui'
 
 const STATUS_COLORS: Record<string, string> = {
   Pending: '#f59e0b', Confirmed: '#3b82f6', Printing: '#a855f7', Shipped: '#06b6d4', Delivered: '#10b981', Cancelled: '#e5152c',
 }
 
 export default function AdminOverview() {
-  const { orders, products, users, settings } = useStore()
+  const { orders, products, users, settings, logs } = useStore()
 
   const revenue = orders.filter((o) => o.status !== 'Cancelled').reduce((s, o) => s + o.total, 0)
   const lowStock = products.filter((p) => p.stock <= settings.lowStockThreshold)
@@ -59,6 +60,14 @@ export default function AdminOverview() {
     }))
   }, [products])
 
+  const QUICK_ACTIONS = [
+    { to: '/admin/products', icon: Plus, label: 'Add product', desc: 'Create a kit with live preview' },
+    { to: '/admin/coupons', icon: Ticket, label: 'New coupon', desc: 'Launch a discount code' },
+    { to: '/admin/banners', icon: Megaphone, label: 'Update banners', desc: 'Hero & ticker content' },
+    { to: '/admin/inventory', icon: Boxes, label: 'Adjust stock', desc: 'Keep counts accurate' },
+    { to: '/admin/orders', icon: ShoppingCart, label: 'Process orders', desc: 'Advance order status' },
+  ]
+
   return (
     <div className="space-y-8">
       <PageHead
@@ -73,6 +82,20 @@ export default function AdminOverview() {
         <StatCard icon={ShoppingCart} value={orders.length} label="Orders placed" sub="+3 this week" />
         <StatCard icon={Package} value={products.length} label="Products live" />
         <StatCard icon={Users} value={users.length} label="Registered users" sub="+2 this month" />
+      </div>
+
+      {/* quick actions */}
+      <div className="card flex flex-wrap items-center gap-3 p-4">
+        <span className="section-label mr-1">Quick actions</span>
+        {QUICK_ACTIONS.map((a) => (
+          <Link key={a.to} to={a.to} className="group/qa flex min-w-40 flex-1 items-center gap-3 border border-line px-4 py-3 transition-all hover:border-zred/60 hover:bg-zred/5">
+            <span className="grid h-9 w-9 shrink-0 place-items-center bg-zred/15 text-zred transition-colors group-hover/qa:bg-zred group-hover/qa:text-white"><a.icon size={16} /></span>
+            <span className="min-w-0">
+              <span className="block font-cond text-xs font-semibold uppercase tracking-wider text-white">{a.label}</span>
+              <span className="block truncate text-[11px] text-neutral-500">{a.desc}</span>
+            </span>
+          </Link>
+        ))}
       </div>
 
       {/* charts */}
@@ -212,6 +235,28 @@ export default function AdminOverview() {
           </div>
           <Link to="/admin/inventory" className="btn btn-dark mt-4 w-full">Open inventory <ArrowRight size={14} /></Link>
         </div>
+      </div>
+
+      {/* recent activity */}
+      <div className="card p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="flex items-center gap-2 font-display text-lg"><Activity size={17} className="text-zred" /> RECENT ACTIVITY</h2>
+          <Link to="/admin/logs" className="text-xs font-semibold uppercase tracking-widest text-zred">Full log →</Link>
+        </div>
+        {logs.length === 0 ? (
+          <EmptyState compact icon={ScrollText} title="No activity yet" desc="Admin actions — product edits, order updates, settings changes — are recorded here."
+            action={<Link to="/admin/products" className="btn btn-dark !py-2">Make a change</Link>} />
+        ) : (
+          <ul className="mt-4 grid gap-x-8 gap-y-3 md:grid-cols-2">
+            {logs.slice(0, 8).map((l) => (
+              <li key={l.id} className="flex items-center gap-3 border-b border-line/40 pb-3 text-sm">
+                <span className="chip shrink-0 bg-white/5 text-neutral-300">{l.action}</span>
+                <span className="min-w-0 flex-1 truncate text-neutral-300">{l.detail}</span>
+                <span className="shrink-0 text-xs text-neutral-600">{formatDateTime(l.ts)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   )

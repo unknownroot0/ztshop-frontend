@@ -1,13 +1,14 @@
 import {  useState  } from 'react'
-import { EyeOff, Eye, Trash2, Search } from 'lucide-react'
+import { EyeOff, Eye, Trash2, Search, MessageSquareX } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { formatDate } from '../../lib/utils'
 import RatingStars from '../../components/RatingStars'
-import { PageHead, TH, TD, TableWrap } from './ui'
+import { PageHead, TH, TD, TableWrap, ConfirmDialog, EmptyState, EmptyRow } from './ui'
 
 export default function AdminReviews() {
   const { allReviews, hiddenReviewIds, products, deleteReview, setReviewVisible, toast } = useStore()
   const [q, setQ] = useState('')
+  const [confirming, setConfirming] = useState<{ id: string; title: string } | null>(null)
   const list = allReviews.filter((r) => {
     const p = products.find((x) => x.id === r.productId)
     const s = q.toLowerCase()
@@ -54,15 +55,33 @@ export default function AdminReviews() {
                   <div className="flex justify-end gap-1.5">
                     <button onClick={() => { setReviewVisible(r.id, false); toast('Review hidden from storefront') }} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-amber-400" title="Hide"><EyeOff size={14} /></button>
                     <button onClick={() => { setReviewVisible(r.id, true); toast('Review visible again') }} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-emerald-400" title="Show"><Eye size={14} /></button>
-                    <button onClick={() => { deleteReview(r.id); toast('Review deleted') }} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-zred" title="Delete"><Trash2 size={14} /></button>
+                    <button onClick={() => setConfirming({ id: r.id, title: r.title })} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-zred" title="Delete"><Trash2 size={14} /></button>
                   </div>
                 </TD>
               </tr>
             )
           })}
-          {list.length === 0 && <tr><TD className="p-6 text-center text-neutral-500">No reviews found.</TD></tr>}
+          {list.length === 0 && (
+            <EmptyRow colSpan={7}>
+              <EmptyState icon={MessageSquareX} compact title="No reviews found" desc="Try a different search term. Customer reviews appear here after purchase." />
+            </EmptyRow>
+          )}
         </tbody>
       </TableWrap>
+
+      <ConfirmDialog
+        open={!!confirming}
+        onClose={() => setConfirming(null)}
+        onConfirm={() => {
+          if (!confirming) return
+          deleteReview(confirming.id)
+          toast('Review deleted')
+          setConfirming(null)
+        }}
+        title="Delete this review?"
+        message={`“${confirming?.title ?? ''}” will be permanently removed from the storefront and the moderation list.`}
+        confirmLabel="Delete review"
+      />
     </div>
   )
 }

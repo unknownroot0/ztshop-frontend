@@ -1,8 +1,8 @@
 import {  useMemo, useState  } from 'react'
-import { Search, Eye } from 'lucide-react'
+import { Search, Eye, ShoppingBag } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { bdt, formatDate, formatDateTime, cx } from '../../lib/utils'
-import { Modal, PageHead, TH, TD, TableWrap } from './ui'
+import { PageHead, TH, TD, TableWrap, Drawer, EmptyState, EmptyRow } from './ui'
 import type { Order, OrderStatus } from '../../lib/types'
 
 const STATUSES: OrderStatus[] = ['Pending', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Cancelled']
@@ -51,6 +51,12 @@ export default function AdminOrders() {
           <tr className="border-b border-line"><TH>Order</TH><TH>Customer</TH><TH>Items</TH><TH>Payment</TH><TH>Total</TH><TH>Status</TH><TH>Date</TH><TH></TH></tr>
         </thead>
         <tbody>
+          {list.length === 0 && (
+            <EmptyRow colSpan={8}>
+              <EmptyState icon={ShoppingBag} compact title="No orders match"
+                desc={q || status ? 'Adjust the search or status filter to see more orders.' : 'Orders placed at checkout will appear here.'} />
+            </EmptyRow>
+          )}
           {list.map((o) => (
             <tr key={o.id} className="cursor-pointer border-b border-line/50 hover:bg-panel/50" onClick={() => setView(o)}>
               <TD><span className="num-font text-white">{o.id}</span></TD>
@@ -68,13 +74,12 @@ export default function AdminOrders() {
               <TD className="text-right"><Eye size={15} className="ml-auto text-neutral-500" /></TD>
             </tr>
           ))}
-          {list.length === 0 && <tr><TD className="p-6 text-center text-neutral-500">No orders match.</TD></tr>}
         </tbody>
       </TableWrap>
 
-      {/* detail modal */}
+      {/* detail drawer */}
       {view && (
-        <Modal open onClose={() => setView(null)} title={`Order ${view.id}`} wide>
+        <Drawer open onClose={() => setView(null)} title={`Order ${view.id}`} wide>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="num-font text-2xl text-zred">{view.id}</span>
@@ -135,7 +140,7 @@ export default function AdminOrders() {
               ))}
             </ol>
           </div>
-        </Modal>
+        </Drawer>
       )}
     </div>
   )

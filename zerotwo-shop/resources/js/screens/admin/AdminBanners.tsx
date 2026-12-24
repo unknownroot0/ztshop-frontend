@@ -1,14 +1,15 @@
 import {  useState  } from 'react'
-import { Plus, Pencil, Trash2, Megaphone } from 'lucide-react'
+import { Plus, Pencil, Trash2, Megaphone, ImageOff } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { uid } from '../../lib/utils'
-import { Modal, PageHead, Toggle } from './ui'
+import { Modal, PageHead, Toggle, ConfirmDialog, EmptyState, Field } from './ui'
 import type { Banner } from '../../lib/types'
 
 export default function AdminBanners() {
   const { banners, saveBanner, deleteBanner, toast, addLog } = useStore()
   const [editing, setEditing] = useState<Banner | null>(null)
   const [isNew, setIsNew] = useState(false)
+  const [confirming, setConfirming] = useState<Banner | null>(null)
 
   const blank = (slot: Banner['slot']): Banner => ({ id: uid('b-'), slot, title: '', subtitle: '', active: true })
 
@@ -18,6 +19,14 @@ export default function AdminBanners() {
     addLog('banner.save', `${editing!.slot}: ${editing!.title.slice(0, 40)}`)
     setEditing(null)
     toast(isNew ? 'Banner created' : 'Banner updated — live on storefront')
+  }
+
+  const confirmDelete = () => {
+    if (!confirming) return
+    deleteBanner(confirming.id)
+    addLog('banner.delete', `Deleted ${confirming.slot} banner`)
+    toast('Banner deleted')
+    setConfirming(null)
   }
 
   const slots: { id: Banner['slot']; label: string; desc: string }[] = [
@@ -42,7 +51,12 @@ export default function AdminBanners() {
               <button onClick={() => { setEditing(blank(slot.id)); setIsNew(true) }} className="btn btn-dark !py-2.5"><Plus size={14} /> Add</button>
             </div>
             <div className="mt-4 grid gap-3 lg:grid-cols-2">
-              {items.length === 0 && <p className="card p-4 text-sm text-neutral-500">No {slot.id} content configured.</p>}
+              {items.length === 0 && (
+                <div className="card p-0">
+                  <EmptyState icon={ImageOff} compact title={`No ${slot.id} content`} desc={`Add a ${slot.label.toLowerCase()} entry — it goes live on the storefront instantly.`}
+                    action={<button onClick={() => { setEditing(blank(slot.id)); setIsNew(true) }} className="btn btn-red !py-2">Add now</button>} />
+                </div>
+              )}
               {items.map((b) => (
                 <div key={b.id} className={b.active ? 'card p-5' : 'card p-5 opacity-50'}>
                   <div className="flex items-start justify-between gap-4">
@@ -55,7 +69,7 @@ export default function AdminBanners() {
                   </div>
                   <div className="mt-4 flex gap-2">
                     <button onClick={() => { setEditing({ ...b }); setIsNew(false) }} className="chip bg-white/5 text-neutral-300 hover:bg-white/15"><Pencil size={12} /> Edit</button>
-                    <button onClick={() => { deleteBanner(b.id); toast('Banner deleted') }} className="chip bg-white/5 text-neutral-300 hover:bg-zred"><Trash2 size={12} /> Delete</button>
+                    <button onClick={() => setConfirming(b)} className="chip bg-white/5 text-neutral-300 hover:bg-zred"><Trash2 size={12} /> Delete</button>
                   </div>
                 </div>
               ))}
@@ -67,29 +81,25 @@ export default function AdminBanners() {
       {editing && (
         <Modal open onClose={() => setEditing(null)} title={`${isNew ? 'New' : 'Edit'} ${editing.slot} content`}>
           <div className="grid gap-4">
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">Slot</label>
+            <Field label="Slot">
               <select value={editing.slot} onChange={(e) => setEditing({ ...editing, slot: e.target.value as Banner['slot'] })} className="field">
                 <option value="announcement">Announcement ticker</option>
                 <option value="hero">Homepage hero</option>
                 <option value="promo">Promo campaign</option>
               </select>
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs text-neutral-500">Title / headline</label>
+            </Field>
+            <Field label="Title / headline" required>
               <input value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} className="field" />
-            </div>
+            </Field>
             {editing.slot !== 'announcement' && (
-              <div>
-                <label className="mb-1.5 block text-xs text-neutral-500">Subtitle</label>
+              <Field label="Subtitle">
                 <textarea value={editing.subtitle ?? ''} onChange={(e) => setEditing({ ...editing, subtitle: e.target.value })} rows={2} className="field resize-none" />
-              </div>
+              </Field>
             )}
             {editing.slot === 'promo' && (
-              <div>
-                <label className="mb-1.5 block text-xs text-neutral-500">Link</label>
+              <Field label="Link" hint="internal path, e.g. /shop/cricket">
                 <input value={editing.link ?? ''} onChange={(e) => setEditing({ ...editing, link: e.target.value })} className="field" placeholder="/shop/cricket" />
-              </div>
+              </Field>
             )}
             <Toggle checked={editing.active} onChange={(v) => setEditing({ ...editing, active: v })} label="Visible on storefront" />
             <div className="flex items-center gap-2 text-xs text-neutral-500">
@@ -102,6 +112,15 @@ export default function AdminBanners() {
           </div>
         </Modal>
       )}
+
+      <ConfirmDialog
+        open={!!confirming}
+        onClose={() => setConfirming(null)}
+        onConfirm={confirmDelete}
+        title="Delete this banner?"
+        message={`The ${confirming?.slot ?? ''} content “${confirming?.title ?? ''}” disappears from the storefront immediately. This demo action cannot be undone.`}
+        confirmLabel="Delete banner"
+      />
     </div>
   )
 }

@@ -73,3 +73,8 @@ export function TableWrap({ children }: { children: React.ReactNode }) {
     </div>
   )
 }
+
+/* Shared primitives (ConfirmDialog, EmptyState, EmptyRow, Field, Drawer)
+   live in components/ui.tsx so the storefront and account area use the same
+   kit; re-exported here so admin screens can keep importing from './ui'. */
+export { ConfirmDialog, EmptyState, EmptyRow, Field, Drawer } from '../../components/ui'

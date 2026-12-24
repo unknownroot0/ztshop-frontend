@@ -1,9 +1,9 @@
 import {  useMemo, useState  } from 'react'
-import { Search, PackagePlus } from 'lucide-react'
+import { Search, PackagePlus, Boxes } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { bdt, cx } from '../../lib/utils'
 import ProductVisual from '../../components/ProductVisual'
-import { PageHead, TH, TD, TableWrap } from './ui'
+import { PageHead, TH, TD, TableWrap, EmptyState, EmptyRow } from './ui'
 
 export default function AdminInventory() {
   const { products, upsertProduct, settings, toast } = useStore()
@@ -56,6 +56,12 @@ export default function AdminInventory() {
           <tr className="border-b border-line"><TH>Product</TH><TH>Collection</TH><TH>Current stock</TH><TH>Status</TH><TH>Base price</TH><TH>Stock value</TH></tr>
         </thead>
         <tbody>
+          {list.length === 0 && (
+            <EmptyRow colSpan={6}>
+              <EmptyState icon={Boxes} compact title={only === 'low' ? 'No low-stock products' : 'No products match'}
+                desc={only === 'low' ? `Everything is above the ${settings.lowStockThreshold}-unit threshold.` : 'Try a different search term.'} />
+            </EmptyRow>
+          )}
           {list.slice(0, 60).map((p) => {
             const stock = edits[p.id] ?? p.stock
             return (
