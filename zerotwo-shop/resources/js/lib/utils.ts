@@ -4,14 +4,59 @@ export function bdt(n: number): string {
   return '৳' + Math.round(n).toLocaleString('en-IN')
 }
 
-/** Unit price with size surcharge + version upcharge (jerseys only). */
-export function unitPrice(p: Product, size: Size | undefined, version: Version, settings: Settings): number {
+/** Unit price before any product-level sale discount. */
+export function preDiscountUnitPrice(p: Product, size: Size | undefined, version: Version, settings: Settings): number {
   let price = p.basePrice
   if (!p.isJersey) return price
   if (size === 'XXL') price += settings.surchargeXXL
   if (size === 'XXXL') price += settings.surchargeXXXL
   if (version === 'player') price += settings.playerUpcharge
   return price
+}
+
+/** Apply the product-level sale discount (Discount management). */
+export function applyDiscount(p: Product, price: number): number {
+  return p.discountPct && p.discountPct > 0 ? Math.round(price * (1 - p.discountPct / 100)) : price
+}
+
+/** Unit price with size surcharge + version upcharge − product sale discount. */
+export function unitPrice(p: Product, size: Size | undefined, version: Version, settings: Settings): number {
+  return applyDiscount(p, preDiscountUnitPrice(p, size, version, settings))
+}
+
+/** Discounted base price for card/listing displays. */
+export function discountedBase(p: Product): number {
+  return applyDiscount(p, p.basePrice)
+}
+
+/** Units left for a size when per-size stock tracking is on (null = not tracked). */
+export function sizeStockLeft(p: Product, size: Size | undefined): number | null {
+  if (!p.sizeStock || size === undefined) return null
+  return p.sizeStock[size] ?? 0
+}
+
+/** Read an image file and downscale it into a browser-local data URL (demo gallery). */
+export function fileToDataUrl(file: File, maxSide = 900, quality = 0.82): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Could not read the image file.'))
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = () => reject(new Error('Could not decode the image.'))
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.max(1, Math.round(img.width * scale))
+        canvas.height = Math.max(1, Math.round(img.height * scale))
+        const ctx = canvas.getContext('2d')
+        if (!ctx) { resolve(String(reader.result)); return }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL('image/jpeg', quality))
+      }
+      img.src = String(reader.result)
+    }
+    reader.readAsDataURL(file)
+  })
 }
 
 /** Line total incl. customization fees. */

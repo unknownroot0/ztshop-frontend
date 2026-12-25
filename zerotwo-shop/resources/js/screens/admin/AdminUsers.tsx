@@ -7,12 +7,12 @@ import type { AdminRole, AdminSection, User } from '../../lib/types'
 import { Modal, PageHead, TH, TD, TableWrap, StatCard, ConfirmDialog, Field } from './ui'
 
 const SECTION_ORDER: AdminSection[] = [
-  'overview', 'products', 'categories', 'variations', 'inventory', 'orders', 'customers',
+  'overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers',
   'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs',
 ]
 
 const SHORT: Record<AdminSection, string> = {
-  overview: 'OVW', products: 'PRD', categories: 'CAT', variations: 'PRC', inventory: 'INV',
+  overview: 'OVW', products: 'PRD', categories: 'CAT', variations: 'PRC', inventory: 'INV', limits: 'LMT',
   orders: 'ORD', customers: 'CUS', coupons: 'CPN', banners: 'BAN', reviews: 'REV',
   newsletter: 'NWS', shipping: 'SHP', payments: 'PAY', settings: 'SET', users: 'USR', logs: 'LOG',
 }

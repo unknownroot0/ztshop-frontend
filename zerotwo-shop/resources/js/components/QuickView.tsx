@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from '../lib/router'
 import { X, ShoppingBag, Heart, ArrowRight, Minus, Plus, Zap } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { bdt, cx, lineTotal, unitPrice } from '../lib/utils'
+import { bdt, cx, lineTotal, unitPrice, preDiscountUnitPrice, sizeStockLeft } from '../lib/utils'
 import ProductVisual from './ProductVisual'
 import RatingStars from './RatingStars'
 import type { Product, Size, Version } from '../lib/types'
@@ -30,6 +30,8 @@ export default function QuickView({ product, onClose }: { product: Product | nul
   const price = unitPrice(product, size ?? 'M', version, settings)
   const total = lineTotal(product, size, version, qty, undefined, undefined, settings)
   const low = product.stock <= settings.lowStockThreshold
+  const pct = product.discountPct ?? 0
+  const listPrice = preDiscountUnitPrice(product, size ?? 'M', version, settings)
   const wished = inWishlist(product.id)
 
   const related = products.filter((p) => p.team === product.team && p.id !== product.id).slice(0, 3)
@@ -74,8 +76,14 @@ export default function QuickView({ product, onClose }: { product: Product | nul
           <p className="mt-3 line-clamp-2 text-sm text-neutral-400">{product.desc}</p>
 
           {/* live price */}
-          <div className="mt-4 flex items-end gap-3">
+          <div className="mt-4 flex flex-wrap items-end gap-3">
             <span className="num-font text-3xl text-white">{bdt(price)}</span>
+            {pct > 0 && (
+              <>
+                <span className="num-font pb-1 text-lg text-neutral-500 line-through">{bdt(listPrice)}</span>
+                <span className="chip bg-emerald-500/15 text-emerald-400">-{pct}% sale</span>
+              </>
+            )}
             {(size === 'XXL' || size === 'XXXL') && (
               <span className="pb-1 text-xs text-zred">+ {bdt(size === 'XXL' ? settings.surchargeXXL : settings.surchargeXXXL)} {size} surcharge</span>
             )}
@@ -102,21 +110,28 @@ export default function QuickView({ product, onClose }: { product: Product | nul
             <div className="mt-4">
               <span className="font-cond text-xs font-semibold uppercase tracking-widest text-neutral-400">Size — price updates instantly</span>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {product.sizes.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setSize(s)}
-                    className={cx('relative h-10 w-12 border font-cond text-sm font-bold transition-all',
-                      size === s ? 'border-zred bg-zred text-white' : 'border-line text-neutral-300 hover:border-white/50 hover:text-white')}
-                  >
-                    {s}
+                {product.sizes.map((s) => {
+                  const left = sizeStockLeft(product, s)
+                  const out = left !== null && left <= 0
+                  return (
+                    <button
+                      key={s}
+                      onClick={() => !out && setSize(s)}
+                      disabled={out}
+                      title={out ? `Size ${s} is out of stock` : left !== null ? `${left} pcs in ${s}` : undefined}
+                      className={cx('relative h-10 w-12 border font-cond text-sm font-bold transition-all',
+                        out ? 'cursor-not-allowed border-line/60 text-neutral-600 line-through opacity-50'
+                          : size === s ? 'border-zred bg-zred text-white' : 'border-line text-neutral-300 hover:border-white/50 hover:text-white')}
+                    >
+                      {s}
                     {(s === 'XXL' || s === 'XXXL') && (
                       <span className={cx('absolute -top-2 -right-2 rounded-sm px-1 text-[9px] font-bold', size === s ? 'bg-white text-zred' : 'bg-zred text-white')}>
                         +{(s === 'XXL' ? settings.surchargeXXL : settings.surchargeXXXL)}
                       </span>
                     )}
                   </button>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}

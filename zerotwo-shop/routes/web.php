@@ -54,6 +54,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/categories', [PageController::class, 'adminCategories'])->name('categories');
     Route::get('/variations', [PageController::class, 'adminVariations'])->name('variations');
     Route::get('/inventory', [PageController::class, 'adminInventory'])->name('inventory');
+    Route::get('/limits', [PageController::class, 'adminLimits'])->name('limits');
     Route::get('/orders', [PageController::class, 'adminOrders'])->name('orders');
     Route::get('/customers', [PageController::class, 'adminCustomers'])->name('customers');
     Route::get('/coupons', [PageController::class, 'adminCoupons'])->name('coupons');

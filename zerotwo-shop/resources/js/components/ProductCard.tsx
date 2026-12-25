@@ -3,7 +3,7 @@ import { Link } from '../lib/router'
 import { Heart, Eye } from 'lucide-react'
 import type { Product } from '../lib/types'
 import { useStore } from '../lib/store'
-import { bdt, cx } from '../lib/utils'
+import { bdt, cx, discountedBase } from '../lib/utils'
 import ProductVisual from './ProductVisual'
 import RatingStars from './RatingStars'
 import QuickView from './QuickView'
@@ -24,6 +24,10 @@ export default function ProductCard({ product, compact }: { product: Product; co
   const wished = inWishlist(product.id)
   const [quick, setQuick] = useState(false)
   const low = product.stock <= settings.lowStockThreshold
+  const pct = product.discountPct ?? 0
+  const upTo = pct > 0
+    ? Math.round((product.basePrice + settings.surchargeXXXL) * (1 - pct / 100))
+    : product.basePrice + settings.surchargeXXXL
 
   return (
     <div className="group relative">
@@ -84,9 +88,15 @@ export default function ProductCard({ product, compact }: { product: Product; co
         <Link to={`/product/${product.slug}`} className="mt-1 block font-cond text-[15px] font-semibold uppercase leading-snug tracking-wide hover:text-zred">
           {product.name}
         </Link>
-        <div className="mt-1.5 flex items-baseline gap-2">
-          <span className="num-font text-lg text-white">{bdt(product.basePrice)}</span>
-          {product.isJersey && <span className="text-[11px] text-neutral-500">base · up to {bdt(product.basePrice + settings.surchargeXXXL)} (XXXL)</span>}
+        <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+          <span className="num-font text-lg text-white">{bdt(discountedBase(product))}</span>
+          {pct > 0 && (
+            <>
+              <span className="num-font text-xs text-neutral-500 line-through">{bdt(product.basePrice)}</span>
+              <span className="chip bg-emerald-500/15 text-emerald-400">-{pct}%</span>
+            </>
+          )}
+          {product.isJersey && <span className="text-[11px] text-neutral-500">base · up to {bdt(upTo)} (XXXL)</span>}
         </div>
       </div>
       {quick && <QuickView product={product} onClose={() => setQuick(false)} />}

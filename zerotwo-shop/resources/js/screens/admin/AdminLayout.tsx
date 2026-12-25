@@ -3,7 +3,7 @@ import { NavLink, Link, Navigate, useLocation } from '../../lib/router'
 import {
   LayoutDashboard, Package, Shapes, SlidersVertical, Boxes, ShoppingCart, Users, TicketPercent,
   Image, Star, Mail, Truck, CreditCard, Settings, UserCog, ScrollText, LogOut, Store as StoreIcon,
-  ChevronRight, ShieldAlert, Lock,
+  ChevronRight, ShieldAlert, Lock, Gauge,
 } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { cx } from '../../lib/utils'
@@ -18,6 +18,7 @@ const NAV: { to: string; end?: boolean; label: string; icon: React.ElementType; 
   { to: '/admin/categories', label: 'Categories & Teams', icon: Shapes, section: 'categories' },
   { to: '/admin/variations', label: 'Size Pricing', icon: SlidersVertical, section: 'variations' },
   { to: '/admin/inventory', label: 'Inventory', icon: Boxes, section: 'inventory' },
+  { to: '/admin/limits', label: 'Cart & Purchase Limits', icon: Gauge, section: 'limits' },
   { to: '/admin/orders', label: 'Orders', icon: ShoppingCart, section: 'orders' },
   { to: '/admin/customers', label: 'Customers', icon: Users, section: 'customers' },
   { to: '/admin/coupons', label: 'Coupons', icon: TicketPercent, section: 'coupons' },

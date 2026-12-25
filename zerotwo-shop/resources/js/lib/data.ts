@@ -1,4 +1,4 @@
-import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, User, Order, LogEntry, Size, AdminRole, AdminSection } from './types'
+import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, User, Order, LogEntry, Size, AdminRole, AdminSection, ProductLimit, PurchaseLimitsConfig } from './types'
 
 /* ================= ADMIN RBAC ================= */
 export const SECTION_LABELS: Record<AdminSection, string> = {
@@ -7,6 +7,7 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
   categories: 'Categories & Teams',
   variations: 'Size Pricing',
   inventory: 'Inventory',
+  limits: 'Cart & Purchase Limits',
   orders: 'Orders',
   customers: 'Customers',
   coupons: 'Coupons',
@@ -31,8 +32,8 @@ export const ADMIN_ROLES: { id: AdminRole; label: string; short: string; desc: s
 ]
 
 export const ROLE_PERMISSIONS: Record<AdminRole, AdminSection[]> = {
-  super_admin: ['overview', 'products', 'categories', 'variations', 'inventory', 'orders', 'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs'],
-  store_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'orders', 'customers', 'coupons', 'shipping', 'payments', 'settings', 'logs'],
+  super_admin: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs'],
+  store_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'shipping', 'payments', 'settings', 'logs'],
   product_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'logs'],
   order_manager: ['overview', 'orders', 'customers', 'shipping', 'logs'],
   content_editor: ['overview', 'banners', 'reviews', 'newsletter', 'logs'],
@@ -133,9 +134,9 @@ export const PRODUCTS: Product[] = [
   j('nz-odi-25', 'New Zealand Cricket Jersey 2025', 'New Zealand', 'cricket', 'ICC', 'ODI Kit', '#101014', '#9ca3af', 'plain', { badge: 'BESTSELLER', season: '2025', kit: { primary: '#101014', secondary: '#9ca3af', pattern: 'plain', numberColor: '#ffffff' }, rating: 4.7, stock: 96, desc: D('New Zealand', 'the iconic silver fern blackout kit') }),
 
   // ---------------- RETRO ----------------
-  j('retro-barca-92', 'FC Barcelona Retro 1992 Home', 'FC Barcelona', 'retro', 'La Liga', 'Retro Kit', '#004d98', '#a50044', 'stripes', { badge: 'LIMITED', kit: { primary: '#004d98', secondary: '#a50044', pattern: 'stripes', numberColor: '#f7d460' }, season: '1992', rating: 4.8, stock: 36, desc: 'Wembley 1992 — the shirt of the first European Cup. Wide collar, classic Meyba-era cut and blaugrana stripes in vintage tones. A collector piece.' }),
+  j('retro-barca-92', 'FC Barcelona Retro 1992 Home', 'FC Barcelona', 'retro', 'La Liga', 'Retro Kit', '#004d98', '#a50044', 'stripes', { badge: 'LIMITED', discountPct: 15, kit: { primary: '#004d98', secondary: '#a50044', pattern: 'stripes', numberColor: '#f7d460' }, season: '1992', rating: 4.8, stock: 36, desc: 'Wembley 1992 — the shirt of the first European Cup. Wide collar, classic Meyba-era cut and blaugrana stripes in vintage tones. A collector piece.' }),
   j('retro-mun-99', 'Manchester United Retro 1999 Home', 'Manchester United', 'retro', 'Premier League', 'Retro Kit', '#da0a20', '#101014', 'plain', { badge: 'LIMITED', featured: true, season: '1999', rating: 4.9, stock: 29, desc: 'The Treble season shirt. Sharp collar, roomy retro fit and the red of Camp Nou night. Embroidered details worthy of the comeback kings.' }),
-  j('retro-arg-86', 'Argentina Retro 1986 Home', 'Argentina', 'retro', 'CONMEBOL', 'Retro Kit', '#75aadb', '#ffffff', 'stripes', { badge: 'BESTSELLER', kit: { primary: '#75aadb', secondary: '#ffffff', pattern: 'stripes', numberColor: '#101014' }, season: '1986', rating: 4.9, stock: 41, desc: 'Mexico 86 — the greatest shirt ever worn. Sun-washed sky blue stripes, retro ribbed collar and golden details.' }),
+  j('retro-arg-86', 'Argentina Retro 1986 Home', 'Argentina', 'retro', 'CONMEBOL', 'Retro Kit', '#75aadb', '#ffffff', 'stripes', { badge: 'BESTSELLER', discountPct: 20, kit: { primary: '#75aadb', secondary: '#ffffff', pattern: 'stripes', numberColor: '#101014' }, season: '1986', rating: 4.9, stock: 41, desc: 'Mexico 86 — the greatest shirt ever worn. Sun-washed sky blue stripes, retro ribbed collar and golden details.' }),
   j('retro-bra-02', 'Brazil Retro 2002 Home', 'Brazil', 'retro', 'CONMEBOL', 'Retro Kit', '#ffdf1b', '#009739', 'plain', { badge: 'BESTSELLER', kit: { primary: '#ffdf1b', secondary: '#009739', pattern: 'plain', numberColor: '#009739' }, season: '2002', rating: 4.8, stock: 47, desc: 'Yokohama 2002 — penta champions yellow with the iconic wide green collar of that World Cup summer.' }),
   j('retro-rma-02', 'Real Madrid Retro 2002 Home', 'Real Madrid', 'retro', 'La Liga', 'Retro Kit', '#f6f6f4', '#c9a227', 'plain', { badge: 'LIMITED', kit: { primary: '#f6f6f4', secondary: '#c9a227', pattern: 'plain', numberColor: '#101014' }, season: '2002', rating: 4.7, stock: 33, desc: 'Hampden 2002 centenary white and gold — the centenario shirt of the Galácticos era.' }),
   j('retro-aja-95', 'Ajax Amsterdam Retro 1995 Home', 'Ajax Amsterdam', 'retro', 'Eredivisie', 'Retro Kit', '#ffffff', '#d2122e', 'half', { badge: 'LIMITED', kit: { primary: '#ffffff', secondary: '#d2122e', pattern: 'half', numberColor: '#101014' }, season: '1995', rating: 4.7, stock: 38, desc: 'Vienna 1995 — the total footballers\u2019 white and red half-and-half, Umbro-era retro fit with woven crest.' }),
@@ -145,7 +146,7 @@ export const PRODUCTS: Product[] = [
   j('acc-ball-train', 'ZT Training Football', 'ZERO TWO', 'accessories', 'Equipment', 'Training Ball', '#f6f6f4', '#101014', 'plain', { basePrice: 990, isJersey: false, sizes: ['OS'], rating: 4.6, stock: 132, desc: 'Machine-stitched training ball with high-air retention bladder. Built for club practice and street sessions. Size 5.' }),
   j('acc-boots', 'ZT Glide FG Football Boots', 'ZERO TWO', 'accessories', 'Footwear', 'Firm Ground Boots', '#101014', '#e5152c', 'plain', { basePrice: 4890, isJersey: false, sizes: ['S', 'M', 'L', 'XL'], rating: 4.7, stock: 41, desc: 'Featherweight synthetic upper with speed-molded FG studs, sock-fit collar and red flash design. Sizes map to EU 39–45.' }),
   j('acc-gloves', 'ZT Grip Goalkeeper Gloves', 'ZERO TWO', 'accessories', 'Equipment', 'Keeper Gloves', '#1b1b21', '#e5152c', 'plain', { basePrice: 1690, isJersey: false, sizes: ['S', 'M', 'L', 'XL'], rating: 4.6, stock: 52, desc: '4mm German latex palm, negative cut and punch-zone padding for confident handling in wet Dhaka evenings.' }),
-  j('acc-scarf', 'ZT Fan Scarf — Red Army', 'ZERO TWO', 'accessories', 'Fan Gear', 'Scarf', '#e5152c', '#101014', 'plain', { basePrice: 590, isJersey: false, sizes: ['OS'], rating: 4.8, stock: 180, desc: 'Double-layer knitted jacquard scarf. ZERO TWO red and black with "GLORY TO THE GAME" weave.' }),
+  j('acc-scarf', 'ZT Fan Scarf — Red Army', 'ZERO TWO', 'accessories', 'Fan Gear', 'Scarf', '#e5152c', '#101014', 'plain', { basePrice: 590, isJersey: false, discountPct: 10, sizes: ['OS'], rating: 4.8, stock: 180, desc: 'Double-layer knitted jacquard scarf. ZERO TWO red and black with "GLORY TO THE GAME" weave.' }),
   j('acc-cap', 'ZT Snapback Cap', 'ZERO TWO', 'accessories', 'Fan Gear', 'Cap', '#101014', '#e5152c', 'plain', { basePrice: 690, isJersey: false, sizes: ['OS'], rating: 4.5, stock: 148, desc: 'Structured snapback with flat brim, 3D embroidered ZT mark and adjustable strap.' }),
   j('acc-bag', 'ZT Pro Training Gym Bag', 'ZERO TWO', 'accessories', 'Equipment', 'Gym Bag', '#131317', '#e5152c', 'plain', { basePrice: 1490, isJersey: false, sizes: ['OS'], rating: 4.7, stock: 77, desc: '35L water-resistant training bag with ventilated boot tunnel and padded shoulder strap.' }),
   j('acc-bottle', 'ZT Steel Bottle 750ml', 'ZERO TWO', 'accessories', 'Fan Gear', 'Bottle', '#f6f6f4', '#e5152c', 'plain', { basePrice: 490, isJersey: false, sizes: ['OS'], rating: 4.4, stock: 210, desc: 'Double-wall stainless bottle that keeps water cold for 12 hours. Screw lid with carry loop.' }),
@@ -211,6 +212,31 @@ export const SEED_SETTINGS: Settings = {
   supportPhone: '+880 1700-000000',
   supportEmail: 'support@zerotwoshop.com',
   lowStockThreshold: 20,
+}
+
+/* §25 — seeded cart & purchase limit configuration (demo defaults). */
+export const SEED_LIMITS: PurchaseLimitsConfig = {
+  enabled: true,
+  appliesTo: 'both',
+  maxDistinctProducts: 10,
+  maxTotalUnits: 20,
+  maxCartValue: null,
+  minCartQty: 1,
+  guestCheckoutEnabled: true,
+  guestMaxCartValue: 15000,
+  groupLimits: {
+    retail: { maxTotalUnits: null, maxCartValue: null },
+    wholesale: { maxTotalUnits: 50, maxCartValue: 200000 },
+    vip: { maxTotalUnits: 40, maxCartValue: 150000 },
+  },
+}
+
+/* §25.2 — the plan's example table (Home 1–5, Away 1–3, Retro 1–2, bulk-buy kit 2–10). */
+export const SEED_PRODUCT_LIMITS: Record<string, ProductLimit> = {
+  'barca-home-25': { min: 1, maxPerOrder: 5, maxPerCustomer: null, allowMultiple: true, enabled: true },
+  'barca-away-25': { min: 1, maxPerOrder: 3, maxPerCustomer: null, allowMultiple: true, enabled: true },
+  'retro-barca-92': { min: 1, maxPerOrder: 2, maxPerCustomer: null, allowMultiple: true, enabled: true },
+  'acc-ball-train': { min: 2, maxPerOrder: 10, maxPerCustomer: null, allowMultiple: true, enabled: true },
 }
 
 export const SEED_BANNERS: Banner[] = [
@@ -309,6 +335,7 @@ export const SEED_USERS: User[] = [
     phone: '+880 1712-345678',
     password: 'demo123',
     role: 'customer',
+    group: 'vip',
     addresses: [
       { id: 'a1', label: 'Home', name: 'Rakib Hasan', phone: '+880 1712-345678', line1: 'House 42, Road 11, Block C', area: 'Banani', city: 'Dhaka', postcode: '1213', isDefault: true },
       { id: 'a2', label: 'Office', name: 'Rakib Hasan', phone: '+880 1712-345678', line1: 'Level 7, Awal Centre, Kemal Ataturk Ave', area: 'Banani', city: 'Dhaka', postcode: '1213' },

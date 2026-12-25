@@ -150,6 +150,11 @@ class PageController extends Controller
         return $this->render('Admin/Inventory', $request);
     }
 
+    public function adminLimits(Request $request): \Inertia\Response
+    {
+        return $this->render('Admin/Limits', $request);
+    }
+
     public function adminOrders(Request $request): \Inertia\Response
     {
         return $this->render('Admin/Orders', $request);

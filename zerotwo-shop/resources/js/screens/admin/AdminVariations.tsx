@@ -18,8 +18,11 @@ export default function AdminVariations() {
   }
 
   const sampleJerseys = products.filter((p) => p.isJersey).slice(0, 4)
-  const priceFor = (base: number, size: string) =>
-    size === 'XXL' ? base + form.surchargeXXL : size === 'XXXL' ? base + form.surchargeXXXL : base
+  const priceFor = (p: { discountPct?: number }, base: number, size: string) => {
+    let v = size === 'XXL' ? base + form.surchargeXXL : size === 'XXXL' ? base + form.surchargeXXXL : base
+    if (p.discountPct && p.discountPct > 0) v = Math.round(v * (1 - p.discountPct / 100))
+    return v
+  }
 
   return (
     <div className="space-y-8">
@@ -69,7 +72,7 @@ export default function AdminVariations() {
         {/* live price matrix */}
         <div className="card p-6">
           <h2 className="font-display text-lg">LIVE PRICE MATRIX</h2>
-          <p className="mt-1 text-sm text-neutral-400">Base price + surcharge preview for sample jerseys.</p>
+          <p className="mt-1 text-sm text-neutral-400">Base price + surcharge preview — per-product sale discounts included.</p>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
@@ -90,7 +93,7 @@ export default function AdminVariations() {
                     </td>
                     {['S', 'M', 'L', 'XL', 'XXL', 'XXXL'].map((s) => (
                       <td key={s} className={cx('px-3 py-2.5 num-font', (s === 'XXL' || s === 'XXXL') && 'text-zred')}>
-                        {bdt(priceFor(p.basePrice, s))}
+                        {bdt(priceFor(p, p.basePrice, s))}
                       </td>
                     ))}
                   </tr>
@@ -115,6 +118,7 @@ export default function AdminVariations() {
                 ['Player version', 'Version = Player', `+${bdt(form.playerUpcharge)} athletic cut & bonded badges`, 'All jerseys'],
                 ['Name print', 'Custom name entered', `+${bdt(form.customNameFee)} per unit`, 'All jerseys'],
                 ['Number print', 'Custom number entered', `+${bdt(form.customNumberFee)} per unit`, 'All jerseys'],
+                ['Product sale', 'Product has a discount %', '−% off the final unit price (retro kits −15% / −20% seeded)', 'Products with an active discount'],
               ].map((r, i) => (
                 <tr key={i} className="border-b border-line/50 hover:bg-panel/50">
                   <TD className="font-cond font-semibold uppercase tracking-wide text-white">{r[0]}</TD>

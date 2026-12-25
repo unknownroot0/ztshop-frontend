@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from '../lib/router'
 import { Heart, ShoppingBag, ChevronRight, Truck, RotateCcw, Printer, ShieldCheck, Star } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { bdt, cx, lineTotal, unitPrice } from '../lib/utils'
+import { bdt, cx, lineTotal, unitPrice, preDiscountUnitPrice, sizeStockLeft } from '../lib/utils'
 import ProductVisual from '../components/ProductVisual'
 import RatingStars from '../components/RatingStars'
 import RecentStrip from '../components/RecentStrip'
@@ -32,17 +32,26 @@ export default function ProductDetail() {
   const [name, setName] = useState('')
   const [number, setNumber] = useState('')
   const [qty, setQty] = useState(1)
-  const [view, setView] = useState<(typeof VIEWS)[number]['id']>('front')
+  const [view, setView] = useState<string>((product?.images?.length ?? 0) > 0 ? 'img-0' : 'front')
   const [tab, setTab] = useState<'desc' | 'sizes' | 'shipping'>('desc')
 
   useEffect(() => {
-    setSize(undefined); setVersion('fan'); setName(''); setNumber(''); setQty(1); setView('front'); setTab('desc')
+    setSize(undefined); setVersion('fan'); setName(''); setNumber(''); setQty(1)
+    setView((productBySlugOrId(slug ?? '')?.images?.length ?? 0) > 0 ? 'img-0' : 'front')
+    setTab('desc')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug])
 
   const productReviews = useMemo(
     () => reviews.filter((r) => r.productId === product?.id),
     [reviews, product?.id],
   )
+
+  // Gallery = uploaded photos first, then the studio kit views.
+  const gallery = useMemo(() => [
+    ...(product?.images ?? []).map((src, i) => ({ id: `img-${i}`, label: `Photo ${i + 1}`, img: src as string | undefined })),
+    ...VIEWS.map((v) => ({ id: v.id as string, label: v.label, img: undefined as string | undefined })),
+  ], [product?.images])
 
   if (!product) {
     return (
@@ -59,9 +68,16 @@ export default function ProductDetail() {
   const hasSizeSurcharge = size === 'XXL' || size === 'XXXL'
   const total = lineTotal(product, size, version, qty, name, number, settings)
   const wished = inWishlist(product.id)
+  const pct = product.discountPct ?? 0
+  const listPrice = preDiscountUnitPrice(product, size ?? 'M', version, settings)
+  const galleryItem = gallery.find((g) => g.id === view) ?? gallery[0]
+  const selectedLeft = size ? sizeStockLeft(product, size) : null
+  const qtyCap = selectedLeft !== null ? Math.max(1, selectedLeft) : 10
 
   const addToCartFn = (goCart?: boolean) => {
     if (isJersey && !size) { toast('Please select a size first', 'warn'); return }
+    if (size && selectedLeft !== null && selectedLeft <= 0) { toast(`Size ${size} is sold out`, 'warn'); return }
+    if (qty > qtyCap) { toast(`Only ${qtyCap} unit(s) available${size ? ` in ${size}` : ''}`, 'warn'); return }
     addToCart({
       productId: product.id,
       size: (size ?? 'OS') as Size,
@@ -108,25 +124,36 @@ export default function ProductDetail() {
         <div>
           <div className="card relative overflow-hidden">
             <Badge badge={product.badge} />
-            <ProductVisual
-              product={product}
-              view={view}
-              name={name.trim() || undefined}
-              number={number.trim() || undefined}
-              className="aspect-square w-full"
-            />
-            <span className="absolute bottom-4 left-4 chip bg-black/60 text-neutral-300 backdrop-blur">ZeroTwo Studio · {view}</span>
+            {galleryItem?.img ? (
+              <img src={galleryItem.img} alt={product.name} className="aspect-square w-full object-cover" />
+            ) : (
+              <ProductVisual
+                product={product}
+                view={(galleryItem?.id ?? 'front') as (typeof VIEWS)[number]['id']}
+                forceStudio
+                name={name.trim() || undefined}
+                number={number.trim() || undefined}
+                className="aspect-square w-full"
+              />
+            )}
+            <span className="absolute bottom-4 left-4 chip bg-black/60 text-neutral-300 backdrop-blur">
+              {galleryItem?.img ? 'Uploaded photo' : `ZeroTwo Studio · ${galleryItem?.label ?? 'front'}`}
+            </span>
           </div>
-          <div className="mt-3 grid grid-cols-4 gap-3">
-            {VIEWS.map((v) => (
+          <div className={cx('mt-3 grid gap-3', gallery.length > 4 ? 'grid-cols-4 sm:grid-cols-5' : 'grid-cols-4')}>
+            {gallery.map((g) => (
               <button
-                key={v.id}
-                onClick={() => setView(v.id)}
-                className={cx('card overflow-hidden p-1 transition-all', view === v.id ? 'border-zred' : 'hover:border-white/30')}
-                aria-label={`View ${v.label}`}
+                key={g.id}
+                onClick={() => setView(g.id)}
+                className={cx('card overflow-hidden p-1 transition-all', view === g.id ? 'border-zred' : 'hover:border-white/30')}
+                aria-label={`View ${g.label}`}
               >
-                <ProductVisual product={product} view={v.id} name={name.trim() || undefined} number={number.trim() || undefined} className="w-full" />
-                <span className="block py-1 text-center font-cond text-[10px] font-semibold uppercase tracking-widest text-neutral-500">{v.label}</span>
+                {g.img ? (
+                  <img src={g.img} alt={g.label} className="w-full object-cover" />
+                ) : (
+                  <ProductVisual product={product} view={g.id as (typeof VIEWS)[number]['id']} forceStudio name={name.trim() || undefined} number={number.trim() || undefined} className="w-full" />
+                )}
+                <span className="block py-1 text-center font-cond text-[10px] font-semibold uppercase tracking-widest text-neutral-500">{g.label}</span>
               </button>
             ))}
           </div>
@@ -149,15 +176,23 @@ export default function ProductDetail() {
               <span className="font-semibold text-white">{product.rating.toFixed(1)}</span>
               <span className="text-neutral-500">({product.reviews} reviews)</span>
             </span>
-            <span className={cx('inline-flex items-center gap-1.5', product.stock > settings.lowStockThreshold ? 'text-emerald-400' : 'text-amber-400')}>
-              <span className={cx('h-2 w-2 rounded-full pulse-dot', product.stock > settings.lowStockThreshold ? 'bg-emerald-400' : 'bg-amber-400')} />
-              {product.stock > settings.lowStockThreshold ? `In stock · ${product.stock} pcs` : `Low stock · ${product.stock} pcs left`}
+            <span className={cx('inline-flex items-center gap-1.5', (selectedLeft ?? product.stock) > settings.lowStockThreshold ? 'text-emerald-400' : 'text-amber-400')}>
+              <span className={cx('h-2 w-2 rounded-full pulse-dot', (selectedLeft ?? product.stock) > settings.lowStockThreshold ? 'bg-emerald-400' : 'bg-amber-400')} />
+              {selectedLeft !== null
+                ? selectedLeft > settings.lowStockThreshold ? `In stock · ${selectedLeft} pcs in ${size}` : selectedLeft > 0 ? `Low stock · ${selectedLeft} pcs left in ${size}` : `Size ${size} sold out`
+                : product.stock > settings.lowStockThreshold ? `In stock · ${product.stock} pcs` : `Low stock · ${product.stock} pcs left`}
             </span>
           </div>
 
           {/* live price */}
           <div className="mt-6 flex flex-wrap items-end gap-4">
             <span className="num-font text-5xl text-white">{bdt(price)}</span>
+            {pct > 0 && (
+              <>
+                <span className="num-font pb-2 text-2xl text-neutral-500 line-through">{bdt(listPrice)}</span>
+                <span className="chip bg-emerald-500/15 text-emerald-400">-{pct}% sale</span>
+              </>
+            )}
             <span className="pb-1.5 text-sm text-neutral-500">base {bdt(product.basePrice)}{hasSizeSurcharge && <span className="text-zred"> + {bdt(size === 'XXL' ? settings.surchargeXXL : settings.surchargeXXXL)} {size} surcharge</span>}{version === 'player' && <span className="text-zred"> + {bdt(settings.playerUpcharge)} player version</span>}</span>
           </div>
           <p className="mt-1 text-xs text-neutral-500">Incl. VAT where applicable · Free custom printing over ৳2,500</p>
@@ -190,21 +225,28 @@ export default function ProductDetail() {
                 <button onClick={() => setTab('sizes')} className="text-xs text-zred underline underline-offset-4">Size chart</button>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                {product.sizes.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setSize(s)}
-                    className={cx('relative h-12 w-14 border font-cond text-sm font-bold transition-all',
-                      size === s ? 'border-zred bg-zred text-white' : 'border-line text-neutral-300 hover:border-white/50 hover:text-white')}
-                  >
-                    {s}
-                    {(s === 'XXL' || s === 'XXXL') && (
-                      <span className={cx('absolute -top-2 -right-2 rounded-sm px-1 text-[9px] font-bold', size === s ? 'bg-white text-zred' : 'bg-zred text-white')}>
-                        +{bdt(s === 'XXL' ? settings.surchargeXXL : settings.surchargeXXXL).replace('৳', '')}
-                      </span>
-                    )}
-                  </button>
-                ))}
+                {product.sizes.map((s) => {
+                  const left = sizeStockLeft(product, s)
+                  const out = left !== null && left <= 0
+                  return (
+                    <button
+                      key={s}
+                      onClick={() => !out && setSize(s)}
+                      disabled={out}
+                      title={out ? `Size ${s} is out of stock` : left !== null ? `${left} pcs in ${s}` : undefined}
+                      className={cx('relative h-12 w-14 border font-cond text-sm font-bold transition-all',
+                        out ? 'cursor-not-allowed border-line/60 text-neutral-600 line-through opacity-50'
+                          : size === s ? 'border-zred bg-zred text-white' : 'border-line text-neutral-300 hover:border-white/50 hover:text-white')}
+                    >
+                      {s}
+                      {!out && (s === 'XXL' || s === 'XXXL') && (
+                        <span className={cx('absolute -top-2 -right-2 rounded-sm px-1 text-[9px] font-bold', size === s ? 'bg-white text-zred' : 'bg-zred text-white')}>
+                          +{bdt(s === 'XXL' ? settings.surchargeXXL : settings.surchargeXXXL).replace('৳', '')}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
               </div>
               {!size && <p className="mt-2 text-xs text-neutral-500">Select a size to see your exact price.</p>}
             </div>
@@ -250,7 +292,7 @@ export default function ProductDetail() {
             <div className="flex items-stretch border border-line">
               <button onClick={() => setQty(Math.max(1, qty - 1))} className="w-11 font-cond text-lg hover:bg-panel">−</button>
               <span className="grid w-12 place-items-center num-font text-lg">{qty}</span>
-              <button onClick={() => setQty(Math.min(10, qty + 1))} className="w-11 font-cond text-lg hover:bg-panel">+</button>
+              <button onClick={() => setQty(Math.min(qtyCap, qty + 1))} className="w-11 font-cond text-lg hover:bg-panel">+</button>
             </div>
             <button onClick={() => addToCartFn(false)} className="btn btn-ghost flex-1 !py-4"><Heart size={16} /> Add to Wishlist</button>
             <button onClick={() => addToCartFn(true)} className="btn btn-red flex-1 !py-4"><ShoppingBag size={16} /> Add to Cart · {bdt(total)}</button>
@@ -308,7 +350,7 @@ export default function ProductDetail() {
                         <td className="py-2.5 font-cond font-semibold text-white">{s}</td>
                         <td>{c}</td><td>{l}</td>
                         <td className={cx('font-semibold', (s === 'XXL' || s === 'XXXL') ? 'text-zred' : 'text-neutral-300')}>
-                          {bdt(s === 'XXL' ? product.basePrice + settings.surchargeXXL : s === 'XXXL' ? product.basePrice + settings.surchargeXXXL : product.basePrice)}
+                          {bdt(unitPrice(product, s as Size, 'fan', settings))}
                         </td>
                       </tr>
                     ))}

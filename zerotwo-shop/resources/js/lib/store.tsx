@@ -2,9 +2,11 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   Product, User, CartItem, Order, Coupon, Settings, Review, Banner, LogEntry, Address, Category, AdminRole, AdminSection,
+  ProductLimit, CustomerLimitOverride, PurchaseLimitsConfig,
 } from './types'
 import {
   PRODUCTS, SEED_REVIEWS, SEED_COUPONS, SEED_SETTINGS, SEED_BANNERS, SEED_USERS, SEED_ORDERS, SEED_LOGS, ROLE_PERMISSIONS,
+  SEED_LIMITS, SEED_PRODUCT_LIMITS,
 } from './data'
 import { uid, nextOrderId, lineTotal } from './utils'
 
@@ -35,6 +37,14 @@ interface Store {
   // settings
   settings: Settings
   updateSettings: (patch: Partial<Settings>) => void
+  // cart & purchase limits (§25)
+  limits: PurchaseLimitsConfig
+  updateLimits: (patch: Partial<PurchaseLimitsConfig>) => void
+  productLimits: Record<string, ProductLimit>
+  setProductLimit: (productId: string, pl: ProductLimit | null) => void
+  customerLimits: Record<string, CustomerLimitOverride>
+  setCustomerLimit: (userId: string, o: CustomerLimitOverride | null) => void
+  resetLimits: () => void
   // cart
   cart: CartItem[]
   addToCart: (item: CartItem) => void
@@ -111,6 +121,7 @@ const LS = {
   users: 'zt_users', session: 'zt_session', orders: 'zt_orders', coupons: 'zt_coupons',
   reviews: 'zt_reviews', newsletter: 'zt_newsletter', banners: 'zt_banners', logs: 'zt_logs',
   adminUnlocked: 'zt_admin_unlocked', reviewsHidden: 'zt_reviews_hidden', recent: 'zt_recent',
+  limits: 'zt_limits', productLimits: 'zt_plimits', customerLimits: 'zt_climits',
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -122,6 +133,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     )
   })
   const [settings, setSettings] = useState<Settings>(() => ({ ...SEED_SETTINGS, ...load(LS.settings, {}) }))
+  const [limits, setLimits] = useState<PurchaseLimitsConfig>(() => {
+    const saved = load<Partial<PurchaseLimitsConfig> | null>(LS.limits, null)
+    if (!saved) return SEED_LIMITS
+    return { ...SEED_LIMITS, ...saved, groupLimits: { ...SEED_LIMITS.groupLimits, ...(saved.groupLimits ?? {}) } }
+  })
+  const [productLimits, setProductLimits] = useState<Record<string, ProductLimit>>(() => load(LS.productLimits, SEED_PRODUCT_LIMITS))
+  const [customerLimits, setCustomerLimits] = useState<Record<string, CustomerLimitOverride>>(() => load(LS.customerLimits, {}))
   const [cart, setCart] = useState<CartItem[]>(() => load(LS.cart, []))
   const [wishlist, setWishlist] = useState<string[]>(() => load(LS.wishlist, []))
   const [users, setUsers] = useState<User[]>(() => load(LS.users, SEED_USERS))
@@ -156,6 +174,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => save(LS.banners, banners), [banners])
   useEffect(() => save(LS.logs, logs), [logs])
   useEffect(() => save(LS.settings, settings), [settings])
+  useEffect(() => save(LS.limits, limits), [limits])
+  useEffect(() => save(LS.productLimits, productLimits), [productLimits])
+  useEffect(() => save(LS.customerLimits, customerLimits), [customerLimits])
   useEffect(() => save(LS.adminUnlocked, adminUnlocked), [adminUnlocked])
   useEffect(() => save(LS.recent, recent), [recent])
 
@@ -182,6 +203,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }
   const deleteProduct = (id: string) => {
     persistProducts(products.filter((p) => p.id !== id))
+    setProductLimits((prev) => {
+      if (!prev[id]) return prev
+      const copy = { ...prev }
+      delete copy[id]
+      return copy
+    })
     addLog('product.delete', id)
   }
   const resetProducts = () => {
@@ -190,6 +217,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     addLog('catalog.reset', 'Restored original demo catalog')
   }
   const productBySlugOrId = (key: string) => products.find((p) => p.slug === key || p.id === key)
+
+  // ---------- cart & purchase limits (§25) ----------
+  const updateLimits = (patch: Partial<PurchaseLimitsConfig>) => setLimits((prev) => ({ ...prev, ...patch }))
+  const setProductLimit = (productId: string, pl: ProductLimit | null) =>
+    setProductLimits((prev) => {
+      const copy = { ...prev }
+      if (pl) copy[productId] = pl
+      else delete copy[productId]
+      return copy
+    })
+  const setCustomerLimit = (userId: string, o: CustomerLimitOverride | null) =>
+    setCustomerLimits((prev) => {
+      const copy = { ...prev }
+      if (o) copy[userId] = o
+      else delete copy[userId]
+      return copy
+    })
+  const resetLimits = () => {
+    localStorage.removeItem(LS.limits)
+    localStorage.removeItem(LS.productLimits)
+    localStorage.removeItem(LS.customerLimits)
+    setLimits(SEED_LIMITS)
+    setProductLimits(SEED_PRODUCT_LIMITS)
+    setCustomerLimits({})
+    addLog('limits.reset', 'Cart & purchase limits restored to demo defaults')
+  }
 
   // ---------- cart ----------
   const addToCart = (item: CartItem) => {
@@ -339,6 +392,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Store = {
     products, upsertProduct, deleteProduct, resetProducts, productBySlugOrId,
     settings, updateSettings,
+    limits, updateLimits, productLimits, setProductLimit, customerLimits, setCustomerLimit, resetLimits,
     cart, addToCart, updateCartQty, removeCartItem, clearCart, cartCount, cartSubtotal,
     wishlist, toggleWishlist, inWishlist,
     users, session, login, register, logout, updateProfile, addUser, updateUser, deleteUser,

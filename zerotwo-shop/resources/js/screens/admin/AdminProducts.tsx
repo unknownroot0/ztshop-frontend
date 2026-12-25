@@ -1,7 +1,7 @@
 import {  useMemo, useState  } from 'react'
-import { Plus, Pencil, Trash2, Search, PackageX } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, PackageX, Upload, X } from 'lucide-react'
 import { useStore } from '../../lib/store'
-import { bdt, cx, uid } from '../../lib/utils'
+import { bdt, cx, uid, fileToDataUrl, discountedBase } from '../../lib/utils'
 import ProductVisual from '../../components/ProductVisual'
 import { Modal, PageHead, TH, TD, TableWrap, Toggle, ConfirmDialog, EmptyState, EmptyRow, Field } from './ui'
 import { CATEGORIES } from '../../lib/data'
@@ -26,6 +26,31 @@ export default function AdminProducts() {
   const [confirming, setConfirming] = useState<Product | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
   const [errors, setErrors] = useState<{ name?: string; basePrice?: string }>({})
+  const [imgBusy, setImgBusy] = useState(false)
+
+  const addImages = async (files: FileList | null) => {
+    if (!editing || !files || files.length === 0) return
+    setImgBusy(true)
+    try {
+      const urls: string[] = []
+      for (const f of Array.from(files).slice(0, 6)) {
+        if (!f.type.startsWith('image/')) continue
+        urls.push(await fileToDataUrl(f))
+      }
+      if (urls.length === 0) { toast('No usable image files found', 'warn'); return }
+      const imgs = [...(editing.images ?? []), ...urls].slice(0, 6)
+      setEditing({ ...editing, images: imgs })
+      toast(`${urls.length} photo${urls.length > 1 ? 's' : ''} added — first image becomes the cover`)
+    } finally {
+      setImgBusy(false)
+    }
+  }
+
+  const removeImage = (i: number) => {
+    if (!editing) return
+    const imgs = (editing.images ?? []).filter((_, idx) => idx !== i)
+    setEditing({ ...editing, images: imgs.length > 0 ? imgs : undefined })
+  }
 
   const list = useMemo(() => {
     let l = products
@@ -108,7 +133,15 @@ export default function AdminProducts() {
                 </div>
               </TD>
               <TD><span className="chip bg-white/5 text-neutral-300">{p.category}</span></TD>
-              <TD className="num-font">{bdt(p.basePrice)}</TD>
+              <TD className="num-font">
+                {p.discountPct ? (
+                  <span className="inline-flex flex-wrap items-baseline gap-2">
+                    <span className="text-zred">{bdt(discountedBase(p))}</span>
+                    <span className="text-xs text-neutral-500 line-through">{bdt(p.basePrice)}</span>
+                    <span className="chip bg-emerald-500/15 text-emerald-400">-{p.discountPct}%</span>
+                  </span>
+                ) : bdt(p.basePrice)}
+              </TD>
               <TD className={cx('num-font', p.stock === 0 ? 'text-zred' : p.stock <= 20 ? 'text-amber-400' : '')}>{p.stock}</TD>
               <TD>{p.badge ? <span className={cx('chip', p.badge === 'NEW' ? 'bg-white text-ink' : p.badge === 'LIMITED' ? 'bg-white/10' : 'bg-zred text-white')}>{p.badge}</span> : '—'}</TD>
               <TD>
@@ -160,6 +193,9 @@ export default function AdminProducts() {
                 <option value="BESTSELLER">BESTSELLER</option><option value="LIMITED">LIMITED</option>
               </select>
             </Field>
+            <Field label="Discount %" hint="0 = regular price">
+              <input type="number" min={0} max={90} value={editing.discountPct ?? 0} onChange={(e) => setEditing({ ...editing, discountPct: Math.min(90, Math.max(0, Number(e.target.value) || 0)) })} className="field" />
+            </Field>
             <div className="flex items-end gap-6 pb-1">
               <Toggle checked={!!editing.featured} onChange={(v) => setEditing({ ...editing, featured: v })} label="Featured" />
               <Toggle checked={!!editing.trending} onChange={(v) => setEditing({ ...editing, trending: v })} label="Trending" />
@@ -167,6 +203,26 @@ export default function AdminProducts() {
             <div className="sm:col-span-2">
               <label className="mb-1.5 block text-xs text-neutral-500">Description</label>
               <textarea value={editing.desc} onChange={(e) => setEditing({ ...editing, desc: e.target.value })} rows={3} className="field resize-none" />
+            </div>
+
+            <div className="sm:col-span-2 border-t border-line pt-4">
+              <h4 className="font-cond text-sm font-semibold uppercase tracking-widest text-zred">
+                Product images <span className="ml-1 font-medium normal-case tracking-normal text-neutral-500">(browser-local gallery · max 6)</span>
+              </h4>
+              <div className="mt-3 flex flex-wrap items-start gap-3">
+                {(editing.images ?? []).map((src, i) => (
+                  <div key={i} className="relative h-20 w-20 border border-line bg-charcoal">
+                    <img src={src} alt={`${editing.name} photo ${i + 1}`} className="h-full w-full object-cover" />
+                    {i === 0 && <span className="absolute bottom-0 left-0 bg-zred px-1 text-[9px] font-bold uppercase text-white">Cover</span>}
+                    <button onClick={() => removeImage(i)} className="absolute -right-2 -top-2 grid h-6 w-6 place-items-center border border-line bg-ink text-neutral-300 hover:text-zred" aria-label="Remove photo"><X size={12} /></button>
+                  </div>
+                ))}
+                <label className={cx('grid h-20 w-20 cursor-pointer place-items-center border border-dashed text-neutral-500 transition-colors hover:border-zred hover:text-zred', imgBusy && 'pointer-events-none opacity-50')}>
+                  <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => { addImages(e.target.files); e.currentTarget.value = '' }} />
+                  <div className="text-center"><Upload size={16} className="mx-auto" /><span className="mt-1 block text-[9px] uppercase tracking-widest">Upload</span></div>
+                </label>
+              </div>
+              <p className="mt-2 text-xs text-neutral-500">Photos appear on product cards, quick view and the product-page gallery. The first image is the cover — without photos the studio kit renders are used.</p>
             </div>
 
             <div className="sm:col-span-2 border-t border-line pt-4">
@@ -209,6 +265,34 @@ export default function AdminProducts() {
                 </div>
               </div>
             </div>
+          </div>
+          <div className="mt-4 border-t border-line pt-4">
+            <h4 className="font-cond text-sm font-semibold uppercase tracking-widest text-zred">Stock per size</h4>
+            {editing.sizeStock ? (
+              <div className="mt-3 flex flex-wrap items-end gap-3">
+                {editing.sizes.map((s) => (
+                  <div key={s}>
+                    <label className="mb-1 block text-[10px] uppercase tracking-widest text-neutral-500">{s}</label>
+                    <input
+                      type="number" min={0} value={editing.sizeStock?.[s] ?? 0}
+                      onChange={(e) => setEditing({ ...editing, sizeStock: { ...editing.sizeStock, [s]: Math.max(0, Number(e.target.value) || 0) } })}
+                      className="field !w-20 !py-1.5 text-center num-font"
+                    />
+                  </div>
+                ))}
+                <button onClick={() => setEditing({ ...editing, sizeStock: undefined })} className="btn btn-dark !py-2 text-xs">Stop per-size tracking</button>
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center gap-4">
+                <p className="text-xs text-neutral-500">Single pool of <b className="text-neutral-300">{editing.stock}</b> units. Enable per-size tracking to manage availability for each size individually.</p>
+                <button
+                  onClick={() => setEditing({ ...editing, sizeStock: Object.fromEntries(editing.sizes.map((s) => [s, editing.stock])) as Product['sizeStock'] })}
+                  className="btn btn-dark !py-2 text-xs"
+                >
+                  Track stock per size
+                </button>
+              </div>
+            )}
           </div>
           <div className="mt-6 flex gap-3">
             <button onClick={save} className="btn btn-red">{isNew ? 'Create product' : 'Save changes'}</button>

@@ -1,7 +1,7 @@
 import {  useMemo, useState  } from 'react'
 import { Search, PackagePlus, Boxes } from 'lucide-react'
 import { useStore } from '../../lib/store'
-import { bdt, cx } from '../../lib/utils'
+import { bdt, cx, discountedBase } from '../../lib/utils'
 import ProductVisual from '../../components/ProductVisual'
 import { PageHead, TH, TD, TableWrap, EmptyState, EmptyRow } from './ui'
 
@@ -88,8 +88,16 @@ export default function AdminInventory() {
                     {stock === 0 ? 'Out of stock' : stock <= settings.lowStockThreshold ? 'Low' : 'Healthy'}
                   </span>
                 </TD>
-                <TD className="num-font">{bdt(p.basePrice)}</TD>
-                <TD className="num-font text-neutral-400">{bdt(stock * p.basePrice)}</TD>
+                <TD className="num-font">
+                  {p.discountPct ? (
+                    <span className="inline-flex items-baseline gap-2">
+                      <span className="text-zred">{bdt(discountedBase(p))}</span>
+                      <span className="text-xs text-neutral-500 line-through">{bdt(p.basePrice)}</span>
+                      <span className="chip bg-emerald-500/15 text-emerald-400">-{p.discountPct}%</span>
+                    </span>
+                  ) : bdt(p.basePrice)}
+                </TD>
+                <TD className="num-font text-neutral-400">{bdt(stock * discountedBase(p))}</TD>
               </tr>
             )
           })}

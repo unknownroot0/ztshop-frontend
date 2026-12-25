@@ -3,10 +3,10 @@ import { Search, Trash2, User, Users } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { bdt, formatDate } from '../../lib/utils'
 import { PageHead, TH, TD, TableWrap, Drawer, EmptyState, EmptyRow } from './ui'
-import type { User as U } from '../../lib/types'
+import type { User as U, CustomerGroup } from '../../lib/types'
 
 export default function AdminCustomers() {
-  const { users, orders, toast } = useStore()
+  const { users, orders, toast, updateUser } = useStore()
   const [q, setQ] = useState('')
   const [view, setView] = useState<U | null>(null)
 
@@ -31,7 +31,7 @@ export default function AdminCustomers() {
 
       <TableWrap>
         <thead>
-          <tr className="border-b border-line"><TH>Customer</TH><TH>Contact</TH><TH>Orders</TH><TH>Lifetime spend</TH><TH>Addresses</TH><TH>Joined</TH><TH></TH></tr>
+          <tr className="border-b border-line"><TH>Customer</TH><TH>Contact</TH><TH>Segment</TH><TH>Orders</TH><TH>Lifetime spend</TH><TH>Addresses</TH><TH>Joined</TH><TH></TH></tr>
         </thead>
         <tbody>
           {list.map((u) => {
@@ -48,6 +48,18 @@ export default function AdminCustomers() {
                   <div className="text-xs">{u.email}</div>
                   <div className="text-xs text-neutral-500">{u.phone || '—'}</div>
                 </TD>
+                <TD>
+                  <select
+                    value={u.group ?? 'retail'}
+                    onChange={(e) => { updateUser(u.id, { group: e.target.value as CustomerGroup }); toast(`${u.name} → ${e.target.value}`) }}
+                    className="field !w-28 !py-1.5 text-xs"
+                    aria-label={`Purchase segment for ${u.name}`}
+                  >
+                    <option value="retail">Retail</option>
+                    <option value="wholesale">Wholesale</option>
+                    <option value="vip">VIP</option>
+                  </select>
+                </TD>
                 <TD className="num-font">{st.count}</TD>
                 <TD className="num-font">{bdt(st.spent)}</TD>
                 <TD>{u.addresses.length}</TD>
@@ -59,7 +71,7 @@ export default function AdminCustomers() {
             )
           })}
           {list.length === 0 && (
-            <EmptyRow colSpan={7}>
+            <EmptyRow colSpan={8}>
               <EmptyState icon={Users} compact title="No customers found" desc="Try a different search term. Registered storefront customers appear here." />
             </EmptyRow>
           )}
@@ -73,6 +85,10 @@ export default function AdminCustomers() {
             <div>
               <div className="font-cond text-lg font-bold uppercase tracking-wide">{view.name}</div>
               <div className="text-sm text-neutral-400">{view.email} · {view.phone}</div>
+              <div className="mt-1.5 flex items-center gap-2">
+                <span className="chip bg-zred/15 text-zred">{view.group ?? 'retail'} segment</span>
+                <span className="text-[11px] text-neutral-500">purchase-limit overrides live in Cart &amp; Purchase Limits</span>
+              </div>
             </div>
           </div>
           <div className="mt-5 grid grid-cols-3 gap-3 text-center">

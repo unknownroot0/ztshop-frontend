@@ -62,8 +62,8 @@ export const TH = ({ children, className }: { children?: React.ReactNode; classN
   <th className={cx('whitespace-nowrap px-4 py-3 text-left font-cond text-[11px] font-semibold uppercase tracking-widest text-neutral-500', className)}>{children}</th>
 )
 
-export const TD = ({ children, className }: { children?: React.ReactNode; className?: string }) => (
-  <td className={cx('px-4 py-3 text-sm text-neutral-300', className)}>{children}</td>
+export const TD = ({ children, className, colSpan }: { children?: React.ReactNode; className?: string; colSpan?: number }) => (
+  <td colSpan={colSpan} className={cx('px-4 py-3 text-sm text-neutral-300', className)}>{children}</td>
 )
 
 export function TableWrap({ children }: { children: React.ReactNode }) {

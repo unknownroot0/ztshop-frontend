@@ -40,6 +40,12 @@ export interface Product {
   trending?: boolean
   desc: string
   season?: string
+  /** Uploaded photo gallery (data URLs) — browser-local, admin-managed. */
+  images?: string[]
+  /** Product-level sale discount in percent (0–90). */
+  discountPct?: number
+  /** Per-size stock overlay; when present, a size with 0 units is out of stock. */
+  sizeStock?: Partial<Record<Size, number>>
 }
 
 export interface Review {
@@ -80,6 +86,7 @@ export type AdminSection =
   | 'categories'
   | 'variations'
   | 'inventory'
+  | 'limits'
   | 'orders'
   | 'customers'
   | 'coupons'
@@ -99,6 +106,8 @@ export interface User {
   phone: string
   password: string
   role: 'customer' | 'admin'
+  /** Purchase segment used by cart & purchase limits (§25.3). */
+  group?: CustomerGroup
   adminRole?: AdminRole
   adminStatus?: 'active' | 'suspended'
   addresses: Address[]
@@ -191,4 +200,58 @@ export interface LogEntry {
   user: string
   action: string
   detail: string
+}
+
+/* ---------------- Cart & purchase limits (plan §25) ---------------- */
+
+/** Customer segments for §25.3 — stored on User.group. */
+export type CustomerGroup = 'retail' | 'wholesale' | 'vip'
+
+/** §25.2 — per-product quantity restrictions (override global defaults). */
+export interface ProductLimit {
+  /** Minimum units per order for this product. */
+  min: number
+  /** Maximum units of this product in one order (null = unlimited). */
+  maxPerOrder: number | null
+  /** Maximum units per customer across orders (null = unlimited). */
+  maxPerCustomer: number | null
+  /** Allow or prevent multiple purchases of this product. */
+  allowMultiple: boolean
+  /** Enable or disable the individual restrictions for this product. */
+  enabled: boolean
+}
+
+/** Purchase caps for a customer group (null = inherit global limits). */
+export interface GroupLimit {
+  maxTotalUnits: number | null
+  maxCartValue: number | null
+}
+
+/** §25.3 — per-customer overrides on top of group/global limits. */
+export interface CustomerLimitOverride {
+  enabled: boolean
+  maxTotalUnits: number | null
+  maxCartValue: number | null
+  note?: string
+}
+
+/** §25.1 — global cart limits (the default configuration). */
+export interface PurchaseLimitsConfig {
+  enabled: boolean
+  /** Which shoppers the limits apply to. */
+  appliesTo: 'guests' | 'customers' | 'both'
+  /** Maximum different products in one cart (null = unlimited). */
+  maxDistinctProducts: number | null
+  /** Maximum total units in one cart (null = unlimited). */
+  maxTotalUnits: number | null
+  /** Maximum cart value in ৳ (null = unlimited). */
+  maxCartValue: number | null
+  /** Minimum total units in one cart (null = none). */
+  minCartQty: number | null
+  /** Whether guests can check out at all. */
+  guestCheckoutEnabled: boolean
+  /** Maximum cart value for guest checkout (null = unlimited). */
+  guestMaxCartValue: number | null
+  /** Per-group caps (§25.3). */
+  groupLimits: Record<CustomerGroup, GroupLimit>
 }
