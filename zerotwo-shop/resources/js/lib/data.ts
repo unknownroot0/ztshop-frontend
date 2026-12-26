@@ -1,4 +1,4 @@
-import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, User, Order, LogEntry, Size, AdminRole, AdminSection, ProductLimit, PurchaseLimitsConfig, NavLinkT, Motto, HomeSection, ShipZone } from './types'
+import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, User, Order, LogEntry, Size, AdminRole, AdminSection, ProductLimit, PurchaseLimitsConfig, NavLinkT, Motto, HomeSection, ShipZone, LoginEvent, BackupDestination, BackupJob, BackupRun, BackupLimits } from './types'
 
 /* ================= ADMIN RBAC ================= */
 export const SECTION_LABELS: Record<AdminSection, string> = {
@@ -19,6 +19,7 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
   settings: 'Store Settings',
   users: 'Admin Users',
   logs: 'Activity Logs',
+  backups: 'Backup Management',
 }
 
 export const ADMIN_ROLES: { id: AdminRole; label: string; short: string; desc: string }[] = [
@@ -32,8 +33,8 @@ export const ADMIN_ROLES: { id: AdminRole; label: string; short: string; desc: s
 ]
 
 export const ROLE_PERMISSIONS: Record<AdminRole, AdminSection[]> = {
-  super_admin: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs'],
-  store_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'shipping', 'payments', 'settings', 'logs'],
+  super_admin: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs', 'backups'],
+  store_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'shipping', 'payments', 'settings', 'logs', 'backups'],
   product_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'logs'],
   order_manager: ['overview', 'orders', 'customers', 'shipping', 'logs'],
   content_editor: ['overview', 'banners', 'reviews', 'newsletter', 'logs'],
@@ -41,7 +42,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, AdminSection[]> = {
   viewer: ['overview'],
 }
 
-export const roleLabel = (r: AdminRole) => ADMIN_ROLES.find((x) => x.id === r)?.label ?? 'Admin'
+export const roleLabel = (r: string): string =>
+  ADMIN_ROLES.find((x) => x.id === r)?.label ?? 'Custom role'
 
 const BASE = 1290
 const JERSEY_SIZES: Size[] = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL']
@@ -294,8 +296,39 @@ export const SEED_SHIP_ZONES: ShipZone[] = [
   { id: 'z6', zone: 'Sylhet Division', areas: 'Sylhet City, Moulvibazar, Habiganj', fee: 130, time: '2–3 days', courier: 'Steadfast', active: true },
 ]
 
+/* ---------------- Phase 4 — login history, backup seeds ---------------- */
+
 const today = new Date()
 const iso = (daysAgo: number) => new Date(today.getTime() - daysAgo * 86400000).toISOString()
+
+export const SEED_LOGIN_HISTORY: LoginEvent[] = [
+  { id: 'lh1', email: 'admin@zerotwoshop.com', ts: iso(0), ip: '103.108.144.23', ok: true, method: 'admin' },
+  { id: 'lh2', email: 'manager@zerotwoshop.com', ts: iso(0), ip: '103.217.27.11', ok: true, method: 'admin' },
+  { id: 'lh3', email: 'rakib@example.com', ts: iso(1), ip: '45.123.190.77', ok: true, method: 'storefront' },
+  { id: 'lh4', email: 'admin@zerotwoshop.com', ts: iso(1), ip: '192.168.4.31', ok: false, method: 'admin' },
+  { id: 'lh5', email: 'support@zerotwoshop.com', ts: iso(2), ip: '103.31.80.126', ok: true, method: 'admin' },
+]
+
+export const SEED_BACKUP_DESTINATIONS: BackupDestination[] = [
+  { id: 'bd1', kind: 'sftp', name: 'Primary — Dhaka NAS', host: 'nas.zerotwoshop.internal', port: 22, user: 'ztbackup', path: '/backups/ztsite', active: true, lastTestOk: true, lastTestAt: iso(1) },
+  { id: 'bd2', kind: 'ssh', name: 'Offsite — Singapore VPS', host: '203.0.113.10', port: 22, user: 'root', path: '/var/backups/zerotwo', active: true },
+  { id: 'bd3', kind: 'ftp', name: 'Legacy FTP archive', host: 'ftp.oldhost.com', port: 21, user: 'zt_archive', path: '/zerotwo-shop', active: false },
+]
+
+export const SEED_BACKUP_JOBS: BackupJob[] = [
+  { id: 'bj1', name: 'Nightly database dump', scope: 'database', schedule: 'daily', compression: 'gzip', incremental: false, destinationId: 'bd1', active: true, retention: 14, lastRunAt: iso(0), lastResult: 'ok' },
+  { id: 'bj2', name: 'Weekly product images', scope: 'media', schedule: 'weekly', compression: 'gzip', incremental: true, destinationId: 'bd2', active: true, retention: 8, lastRunAt: iso(3), lastResult: 'ok' },
+  { id: 'bj3', name: 'Full site snapshot', scope: 'full', schedule: 'manual', compression: 'gzip', incremental: false, destinationId: 'bd1', active: false, retention: 4 },
+]
+
+export const SEED_BACKUP_RUNS: BackupRun[] = [
+  { id: 'br1', jobId: 'bj1', jobName: 'Nightly database dump', startedAt: iso(0), sizeMb: 14.2, type: 'full', result: 'ok', destination: 'Primary — Dhaka NAS' },
+  { id: 'br2', jobId: 'bj2', jobName: 'Weekly product images', startedAt: iso(3), sizeMb: 21.8, type: 'incremental', result: 'ok', destination: 'Offsite — Singapore VPS' },
+  { id: 'br3', jobId: 'bj1', jobName: 'Nightly database dump', startedAt: iso(1), sizeMb: 13.9, type: 'full', result: 'ok', destination: 'Primary — Dhaka NAS' },
+  { id: 'br4', jobId: 'bj3', jobName: 'Full site snapshot', startedAt: iso(5), sizeMb: 0, type: 'full', result: 'failed', destination: 'Primary — Dhaka NAS' },
+]
+
+export const SEED_BACKUP_LIMITS: BackupLimits = { maxDestinations: 5, maxJobs: 8 }
 
 export const SEED_USERS: User[] = [
   {

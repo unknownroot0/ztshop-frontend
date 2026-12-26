@@ -1,29 +1,39 @@
 import { useState } from 'react'
-import { Plus, ShieldCheck, UserCog, ShieldAlert, ShieldOff, Trash2, Lock, Check, Minus, Users } from 'lucide-react'
+import { Plus, ShieldCheck, UserCog, ShieldAlert, ShieldOff, Trash2, Lock, Check, Minus, Users, Pencil, RotateCcw } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { formatDate, cx, uid } from '../../lib/utils'
-import { ADMIN_ROLES, ROLE_PERMISSIONS, SECTION_LABELS, roleLabel } from '../../lib/data'
-import type { AdminRole, AdminSection, User } from '../../lib/types'
+import { ADMIN_ROLES, SECTION_LABELS } from '../../lib/data'
+import type { AdminRole, AdminSection, User, CustomRole } from '../../lib/types'
 import { Modal, PageHead, TH, TD, TableWrap, StatCard, ConfirmDialog, Field } from './ui'
 
 const SECTION_ORDER: AdminSection[] = [
   'overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers',
-  'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs',
+  'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs', 'backups',
 ]
 
 const SHORT: Record<AdminSection, string> = {
   overview: 'OVW', products: 'PRD', categories: 'CAT', variations: 'PRC', inventory: 'INV', limits: 'LMT',
   orders: 'ORD', customers: 'CUS', coupons: 'CPN', banners: 'BAN', reviews: 'REV',
-  newsletter: 'NWS', shipping: 'SHP', payments: 'PAY', settings: 'SET', users: 'USR', logs: 'LOG',
+  newsletter: 'NWS', shipping: 'SHP', payments: 'PAY', settings: 'SET', users: 'USR', logs: 'LOG', backups: 'BKP',
 }
 
+const BUILTIN_ROLES: { id: AdminRole; label: string; short: string; desc: string }[] = ADMIN_ROLES
+
 export default function AdminUsers() {
-  const { users, session, adminRole, toast, addLog, addUser, updateUser, deleteUser } = useStore()
+  const {
+    users, session, adminRole, toast, addLog, addUser, updateUser, deleteUser,
+    permissions, updateRolePermissions, resetPermissions,
+    customRoles, saveCustomRole, deleteCustomRole, roleLabelOf,
+  } = useStore()
   const admins = users.filter((u) => u.role === 'admin')
   const [adding, setAdding] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', role: 'support_agent' as AdminRole })
+  const [form, setForm] = useState({ name: '', email: '', role: 'support_agent' as string })
   const [formErrors, setFormErrors] = useState<{ name?: string; email?: string }>({})
   const [confirming, setConfirming] = useState<User | null>(null)
+  const [editingRole, setEditingRole] = useState<CustomRole | null>(null)
+  const [isNewRole, setIsNewRole] = useState(false)
+  const [confirmingRole, setConfirmingRole] = useState<CustomRole | null>(null)
+  const [confirmingReset, setConfirmingReset] = useState(false)
 
   const isSuper = adminRole === 'super_admin'
   const activeCount = admins.filter((a) => a.adminStatus !== 'suspended').length
@@ -61,21 +71,21 @@ export default function AdminUsers() {
       createdAt: new Date().toISOString(),
     }
     addUser(u)
-    addLog('admin.invite', `Invited ${email} as ${roleLabel(form.role)}`)
-    toast(`${u.name} added as ${roleLabel(form.role)}`)
+    addLog('admin.invite', `Invited ${email} as ${roleLabelOf(form.role)}`)
+    toast(`${u.name} added as ${roleLabelOf(form.role)}`)
     setForm({ name: '', email: '', role: 'support_agent' })
     setFormErrors({})
     setAdding(false)
   }
 
-  const changeRole = (a: User, role: AdminRole) => {
+  const changeRole = (a: User, role: string) => {
     if (!guard(a)) return
     if ((a.adminRole ?? 'super_admin') === 'super_admin' && role !== 'super_admin' && superAdmins.length <= 1) {
       toast('Store must keep at least one Super Admin', 'warn'); return
     }
     updateUser(a.id, { adminRole: role })
-    addLog('admin.role_change', `${a.email} role → ${roleLabel(role)}`)
-    toast(`${a.email} is now ${roleLabel(role)}`)
+    addLog('admin.role_change', `${a.email} role → ${roleLabelOf(role)}`)
+    toast(`${a.email} is now ${roleLabelOf(role)}`)
   }
 
   const toggleStatus = (a: User) => {
@@ -89,7 +99,6 @@ export default function AdminUsers() {
     toast(next === 'suspended' ? `${a.name} suspended` : `${a.name} reactivated`)
   }
 
-  // Deletion itself — guards already passed in requestRemove.
   const removeAdmin = (a: User) => {
     deleteUser(a.id)
     addLog('admin.remove', `Removed admin ${a.email}`)
@@ -105,21 +114,61 @@ export default function AdminUsers() {
     setConfirming(a)
   }
 
+  /* ---------- Phase 4 granular permissions ---------- */
+  const togglePerm = (role: AdminRole, section: AdminSection) => {
+    if (!isSuper) { toast('Only a Super Admin can edit permissions', 'warn'); return }
+    if (role === 'super_admin') { toast('Super Admin always has full access', 'warn'); return }
+    const current = permissions[role] ?? []
+    const next = current.includes(section) ? current.filter((s) => s !== section) : [...current, section]
+    updateRolePermissions(role, next)
+    addLog('permissions.update', `${roleLabelOf(role)} ${current.includes(section) ? 'lost' : 'gained'} access to ${SECTION_LABELS[section]}`)
+  }
+
+  const sectionsOf = (roleId: string): AdminSection[] => {
+    const custom = customRoles.find((r) => r.id === roleId)
+    if (custom) return custom.permissions
+    return permissions[roleId as AdminRole] ?? []
+  }
+
+  const saveRole = () => {
+    if (!editingRole!.label.trim()) { toast('Role name is required', 'warn'); return }
+    saveCustomRole(editingRole!)
+    addLog('role.save', `Custom role “${editingRole!.label}” with ${editingRole!.permissions.length} sections`)
+    toast(isNewRole ? `Custom role “${editingRole!.label}” created` : 'Custom role updated')
+    setEditingRole(null)
+  }
+
+  const confirmDeleteRole = () => {
+    if (!confirmingRole) return
+    deleteCustomRole(confirmingRole.id)
+    addLog('role.delete', `Custom role “${confirmingRole.label}” removed — members reassigned to Viewer`)
+    toast(`Role “${confirmingRole.label}” removed`)
+    setConfirmingRole(null)
+  }
+
+  const roleRows: { id: string; label: string; short: string; desc: string; isCustom: boolean }[] = [
+    ...BUILTIN_ROLES.map((r) => ({ id: r.id as string, label: r.label, short: r.short, desc: r.desc, isCustom: false })),
+    ...customRoles.map((r) => ({ id: r.id, label: `${r.label}`, short: 'CR', desc: r.desc || 'Admin-defined custom role.', isCustom: true })),
+  ]
+
   return (
     <div className="space-y-6">
       <PageHead
         title="Admin Users & Roles"
-        sub="Team accounts, role assignment and the full permission matrix."
-        action={canManage && (
-          <button onClick={() => setAdding(true)} className="btn btn-red !py-2.5"><Plus size={15} /> Invite admin</button>
-        )}
+        sub="Team accounts, role assignment, granular permissions and custom roles."
+        action={
+          <div className="flex gap-2">
+            {isSuper && <button onClick={() => { setEditingRole({ id: uid('role-'), label: '', desc: '', permissions: ['overview'] }); setIsNewRole(true) }} className="btn btn-dark !py-2.5"><Plus size={14} /> New role</button>}
+            {canManage && <button onClick={() => setAdding(true)} className="btn btn-red !py-2.5"><Plus size={15} /> Invite admin</button>}
+          </div>
+        }
       />
 
       {!isSuper && (
         <div className="card flex items-start gap-3 border-amber-500/30 p-4">
           <ShieldAlert size={17} className="mt-0.5 shrink-0 text-amber-400" />
           <p className="text-sm text-neutral-400">
-            You are viewing as <b className="text-white">{roleLabel(adminRole)}</b> — role management is restricted to Super Admin. Switch the role in the top bar to edit.
+            You are viewing as <b className="text-white">{roleLabelOf(adminRole)}</b> — role management is restricted to Super Admin. Switch the role in the top bar to edit.
           </p>
         </div>
       )}
@@ -129,7 +178,7 @@ export default function AdminUsers() {
         <StatCard icon={Users} value={admins.length} label="Team members" />
         <StatCard icon={ShieldCheck} value={activeCount} label="Active accounts" />
         <StatCard icon={ShieldOff} value={suspendedCount} label="Suspended" />
-        <StatCard icon={UserCog} value={ADMIN_ROLES.length} label="Roles configured" />
+        <StatCard icon={UserCog} value={BUILTIN_ROLES.length + customRoles.length} label="Roles configured" />
       </div>
 
       {/* team table */}
@@ -143,7 +192,7 @@ export default function AdminUsers() {
           {admins.map((a) => {
             const role = a.adminRole ?? 'super_admin'
             const suspended = a.adminStatus === 'suspended'
-            const perms = ROLE_PERMISSIONS[role]
+            const perms = sectionsOf(role)
             const self = a.id === session?.id
             return (
               <tr key={a.id} className={cx('border-b border-line/50 hover:bg-panel/50', suspended && 'opacity-55')}>
@@ -163,13 +212,16 @@ export default function AdminUsers() {
                   {canManage && !self ? (
                     <select
                       value={role}
-                      onChange={(e) => changeRole(a, e.target.value as AdminRole)}
+                      onChange={(e) => changeRole(a, e.target.value)}
                       className="field !w-44 !py-1.5 text-xs"
                     >
-                      {ADMIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                      {BUILTIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                      {customRoles.length > 0 && <optgroup label="Custom roles">
+                        {customRoles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                      </optgroup>}
                     </select>
                   ) : (
-                    <span className="chip bg-zred/15 text-zred">{roleLabel(role)}</span>
+                    <span className="chip bg-zred/15 text-zred">{roleLabelOf(role)}</span>
                   )}
                 </TD>
                 <TD>
@@ -208,17 +260,22 @@ export default function AdminUsers() {
         </tbody>
       </TableWrap>
 
-      {/* permission matrix */}
+      {/* editable permission matrix (Phase 4 granular permissions) */}
       <div className="card p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-xl">Roles &amp; Permissions Matrix</h2>
-            <p className="mt-1 text-xs text-neutral-500">What each role can open in the console. Sidebar and pages adapt automatically.</p>
+            <p className="mt-1 text-xs text-neutral-500">
+              {isSuper ? 'Click a cell to grant or revoke section access — the sidebar and pages adapt instantly.' : 'What each role can open in the console. Only Super Admin can edit.'}
+            </p>
           </div>
-          <span className="chip bg-white/5 text-neutral-400"><Lock size={12} /> Enforced in this demo</span>
+          <div className="flex items-center gap-2">
+            {isSuper && <button onClick={() => setConfirmingReset(true)} className="btn btn-dark !py-2 text-xs"><RotateCcw size={12} /> Reset to defaults</button>}
+            <span className="chip bg-white/5 text-neutral-400"><Lock size={12} /> Enforced in this demo</span>
+          </div>
         </div>
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[760px] border-collapse text-sm">
+          <table className="w-full min-w-[860px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-line">
                 <TH>Role</TH>
@@ -226,40 +283,65 @@ export default function AdminUsers() {
               </tr>
             </thead>
             <tbody>
-              {ADMIN_ROLES.map((r) => (
-                <tr key={r.id} className={cx('border-b border-line/50', r.id === adminRole && 'bg-zred/5')}>
-                  <TD>
-                    <div className="flex items-center gap-2">
-                      <span className={cx('grid h-7 w-7 shrink-0 place-items-center font-display text-[10px]', r.id === adminRole ? 'bg-zred text-white' : 'bg-panel2 text-neutral-400')}>{r.short}</span>
-                      <div>
-                        <div className="font-cond text-xs font-semibold uppercase tracking-wider text-white">{r.label}</div>
-                        <div className="max-w-56 text-[11px] text-neutral-500">{r.desc}</div>
+              {roleRows.map((r) => {
+                const isSuperRow = r.id === 'super_admin'
+                const current = isSuperRow ? SECTION_ORDER : sectionsOf(r.id)
+                return (
+                  <tr key={r.id} className={cx('border-b border-line/50', r.id === adminRole && 'bg-zred/5')}>
+                    <TD>
+                      <div className="flex items-center gap-2">
+                        <span className={cx('grid h-7 w-7 shrink-0 place-items-center font-display text-[10px]', r.id === adminRole ? 'bg-zred text-white' : 'bg-panel2 text-neutral-400')}>{r.short}</span>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-cond text-xs font-semibold uppercase tracking-wider text-white">{r.label}</span>
+                            {r.isCustom && <span className="chip bg-white/10 text-[9px] text-neutral-400">custom</span>}
+                          </div>
+                          <div className="max-w-56 text-[11px] text-neutral-500">{r.desc}</div>
+                        </div>
+                        {isSuper && r.isCustom && (
+                          <span className="flex flex-col gap-1">
+                            <button onClick={() => { setEditingRole({ ...customRoles.find((x) => x.id === r.id)! }); setIsNewRole(false) }} className="grid h-6 w-6 place-items-center border border-line text-neutral-400 hover:text-white" aria-label="Edit role"><Pencil size={11} /></button>
+                            <button onClick={() => setConfirmingRole(customRoles.find((x) => x.id === r.id)!)} className="grid h-6 w-6 place-items-center border border-line text-neutral-400 hover:text-zred" aria-label="Delete role"><Trash2 size={11} /></button>
+                          </span>
+                        )}
                       </div>
-                    </div>
-                  </TD>
-                  {SECTION_ORDER.map((s) => (
-                    <TD key={s} className="text-center">
-                      {ROLE_PERMISSIONS[r.id].includes(s) ? (
-                        <Check size={15} className="mx-auto text-emerald-400" />
-                      ) : (
-                        <Minus size={15} className="mx-auto text-neutral-700" />
-                      )}
                     </TD>
-                  ))}
-                </tr>
-              ))}
+                    {SECTION_ORDER.map((s) => (
+                      <TD key={s} className="text-center">
+                        {isSuperRow ? (
+                          <span className="mx-auto" title="Super Admin always has access"><Check size={15} className="text-emerald-400" /></span>
+                        ) : (
+                          <button
+                            onClick={() => !r.isCustom && togglePerm(r.id as AdminRole, s)}
+                            className="mx-auto grid h-7 w-7 place-items-center transition-colors hover:bg-white/5"
+                            aria-label={`${current.includes(s) ? 'Revoke' : 'Grant'} ${SECTION_LABELS[s]} for ${r.label}`}
+                            title={r.isCustom ? 'Edit this custom role’s permissions with the pencil button' : `${current.includes(s) ? 'Revoke' : 'Grant'} ${SECTION_LABELS[s]}`}
+                          >
+                            {current.includes(s)
+                              ? <Check size={15} className="text-emerald-400" />
+                              : <Minus size={15} className="text-neutral-700" />}
+                          </button>
+                        )}
+                      </TD>
+                    ))}
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[10px] text-neutral-500">
           {SECTION_ORDER.map((s) => <span key={s}><b className="text-neutral-300">{SHORT[s]}</b> {SECTION_LABELS[s]}</span>)}
         </div>
+        <p className="mt-3 border border-dashed border-zred/40 bg-zred/5 p-3 text-xs text-neutral-400">
+          <b className="text-neutral-200">Cart &amp; purchase limits (LMT):</b> a role with this section enabled may open and edit every §25 configuration — global cart limits, per-product quantity rules, customer-group caps and individual overrides. Revoke it to make the limits page read-protected.
+        </p>
       </div>
 
       <div className="card flex items-start gap-3 p-5">
         <ShieldAlert size={17} className="mt-0.5 shrink-0 text-amber-400" />
         <div className="text-sm text-neutral-400">
-          <b className="text-white">Demo note:</b> role switching in the top bar instantly re-filters the console so you can test every role.
+          <b className="text-white">Demo note:</b> role switching in the top bar instantly re-filters the console so you can test every role — including custom ones.
           The demo Super Admin is admin@zerotwoshop.com (password admin123) — authentication is not real.
         </div>
       </div>
@@ -274,14 +356,53 @@ export default function AdminUsers() {
               <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Email" className="field" type="email" />
             </Field>
             <Field label="Assign role">
-              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as AdminRole })} className="field">
-                {ADMIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label} — {r.desc}</option>)}
+              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="field">
+                {BUILTIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label} — {r.desc}</option>)}
+                {customRoles.map((r) => <option key={r.id} value={r.id}>{r.label} (custom) — {r.permissions.length} sections</option>)}
               </select>
             </Field>
             <div className="flex items-center gap-2 text-xs text-neutral-500"><ShieldCheck size={13} className="text-zred" /> Demo password is admin123 · stored in this browser only.</div>
             <div className="flex gap-3">
               <button onClick={addAdmin} className="btn btn-red"><UserCog size={15} /> Create admin</button>
               <button onClick={() => { setAdding(false); setFormErrors({}) }} className="btn btn-ghost">Cancel</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {editingRole && (
+        <Modal open onClose={() => setEditingRole(null)} title={`${isNewRole ? 'New' : 'Edit'} custom role`}>
+          <div className="grid gap-4">
+            <Field label="Role name" required>
+              <input value={editingRole.label} onChange={(e) => setEditingRole({ ...editingRole, label: e.target.value })} className="field" placeholder="Marketing Analyst" />
+            </Field>
+            <Field label="Description">
+              <input value={editingRole.desc} onChange={(e) => setEditingRole({ ...editingRole, desc: e.target.value })} className="field" placeholder="Reads dashboards, reviews and newsletter lists." />
+            </Field>
+            <div>
+              <span className="mb-2 block text-xs text-neutral-500">Allowed sections</span>
+              <div className="grid grid-cols-2 gap-2">
+                {SECTION_ORDER.map((s) => {
+                  const on = editingRole.permissions.includes(s)
+                  return (
+                    <button key={s} type="button"
+                      onClick={() => setEditingRole({
+                        ...editingRole,
+                        permissions: on ? editingRole.permissions.filter((x) => x !== s) : [...editingRole.permissions, s],
+                      })}
+                      className={cx('flex items-center gap-2 border px-3 py-2 text-left text-xs transition-colors', on ? 'border-zred bg-zred/10 text-white' : 'border-line text-neutral-400 hover:text-white')}
+                      aria-pressed={on}
+                    >
+                      <span className={cx('grid h-4 w-4 place-items-center border', on ? 'border-zred bg-zred text-white' : 'border-line')}>{on && <Check size={11} />}</span>
+                      {SECTION_LABELS[s]}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            <div className="flex gap-3">
+              <button onClick={saveRole} className="btn btn-red">{isNewRole ? 'Create role' : 'Save role'}</button>
+              <button onClick={() => setEditingRole(null)} className="btn btn-ghost">Cancel</button>
             </div>
           </div>
         </Modal>
@@ -298,6 +419,22 @@ export default function AdminUsers() {
         title="Remove this admin account?"
         message={`${confirming?.name ?? ''} (${confirming?.email ?? ''}) loses console access immediately. Their customer account is also removed in this demo.`}
         confirmLabel="Remove admin"
+      />
+      <ConfirmDialog
+        open={!!confirmingRole}
+        onClose={() => setConfirmingRole(null)}
+        onConfirm={confirmDeleteRole}
+        title="Delete this custom role?"
+        message={`“${confirmingRole?.label ?? ''}” disappears from the role list. Members holding it are reassigned to Viewer (read-only) so nobody is locked out.`}
+        confirmLabel="Delete role"
+      />
+      <ConfirmDialog
+        open={confirmingReset}
+        onClose={() => setConfirmingReset(false)}
+        onConfirm={() => { resetPermissions(); addLog('permissions.reset', 'Permission matrix restored to Phase-4 defaults'); toast('Permission matrix reset to defaults'); setConfirmingReset(false) }}
+        title="Reset all permissions?"
+        message="Every built-in role returns to its default section set. Custom roles are not affected."
+        confirmLabel="Reset permissions"
       />
     </div>
   )

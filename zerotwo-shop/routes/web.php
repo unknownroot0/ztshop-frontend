@@ -67,6 +67,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/settings', [PageController::class, 'adminSettings'])->name('settings');
     Route::get('/users', [PageController::class, 'adminUsers'])->name('users');
     Route::get('/logs', [PageController::class, 'adminLogs'])->name('logs');
+    Route::get('/backups', [PageController::class, 'adminBackups'])->name('backups');
 });
 
 Route::fallback([PageController::class, 'notFound']);

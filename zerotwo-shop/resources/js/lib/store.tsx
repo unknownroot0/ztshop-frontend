@@ -3,10 +3,12 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState 
 import type {
   Product, User, CartItem, Order, OrderItem, Coupon, Settings, Review, Banner, LogEntry, Address, Category, AdminRole, AdminSection,
   ProductLimit, CustomerLimitOverride, PurchaseLimitsConfig, NavLinkT, Motto, HomeSection, ShipZone,
+  CustomRole, PermissionMatrix, LoginEvent, BackupDestination, BackupJob, BackupRun, BackupLimits,
 } from './types'
 import {
   PRODUCTS, SEED_REVIEWS, SEED_COUPONS, SEED_SETTINGS, SEED_BANNERS, SEED_USERS, SEED_ORDERS, SEED_LOGS, ROLE_PERMISSIONS,
   SEED_LIMITS, SEED_PRODUCT_LIMITS, SEED_NAV_LINKS, SEED_MOTTOS, SEED_HOME_SECTIONS, SEED_SHIP_ZONES,
+  SEED_LOGIN_HISTORY, SEED_BACKUP_DESTINATIONS, SEED_BACKUP_JOBS, SEED_BACKUP_RUNS, SEED_BACKUP_LIMITS, ADMIN_ROLES,
 } from './data'
 import { uid, nextOrderId, lineTotal } from './utils'
 import { maxAddableForProduct, type AddResult } from './cartRules'
@@ -61,7 +63,7 @@ interface Store {
   // auth
   users: User[]
   session: User | null
-  login: (email: string, password: string) => { ok: boolean; error?: string }
+  login: (email: string, password: string, method?: 'admin' | 'storefront') => { ok: boolean; error?: string }
   register: (name: string, email: string, phone: string, password: string) => { ok: boolean; error?: string }
   logout: () => void
   updateProfile: (patch: Partial<User>) => void
@@ -72,9 +74,16 @@ interface Store {
   deleteAddress: (id: string) => void
   setDefaultAddress: (id: string) => void
   changePassword: (current: string, next: string) => { ok: boolean; error?: string }
-  // admin rbac
-  adminRole: AdminRole
+  // admin rbac (Phase 4 — editable granular permissions + custom roles)
+  adminRole: string
   canAccess: (section: AdminSection) => boolean
+  permissions: PermissionMatrix
+  updateRolePermissions: (role: AdminRole, sections: AdminSection[]) => void
+  resetPermissions: () => void
+  customRoles: CustomRole[]
+  saveCustomRole: (r: CustomRole) => void
+  deleteCustomRole: (id: string) => void
+  roleLabelOf: (id: string) => string
   // orders
   orders: Order[]
   placeOrder: (o: Omit<Order, 'id' | 'timeline' | 'createdAt'>) => Order
@@ -119,6 +128,22 @@ interface Store {
   logs: LogEntry[]
   addLog: (action: string, detail: string) => void
   clearLogs: () => void
+  // login history (Phase 4)
+  loginHistory: LoginEvent[]
+  recordLogin: (email: string, ok: boolean, method: 'admin' | 'storefront') => void
+  clearLoginHistory: () => void
+  // backup management (Phase 4 — simulated in browser state)
+  backupDestinations: BackupDestination[]
+  saveBackupDestination: (d: BackupDestination) => void
+  deleteBackupDestination: (id: string) => void
+  testBackupDestination: (id: string) => void
+  backupJobs: BackupJob[]
+  saveBackupJob: (j: BackupJob) => void
+  deleteBackupJob: (id: string) => void
+  runBackup: (jobId: string) => void
+  backupRuns: BackupRun[]
+  backupLimits: BackupLimits
+  updateBackupLimits: (patch: Partial<BackupLimits>) => void
   // toasts
   toasts: Toast[]
   toast: (msg: string, kind?: Toast['kind']) => void
@@ -139,6 +164,8 @@ const LS = {
   adminUnlocked: 'zt_admin_unlocked', reviewsHidden: 'zt_reviews_hidden', recent: 'zt_recent',
   limits: 'zt_limits', productLimits: 'zt_plimits', customerLimits: 'zt_climits',
   navLinks: 'zt_nav', mottos: 'zt_mottos', homeSections: 'zt_home_sections', shipZones: 'zt_ship_zones',
+  permissions: 'zt_permissions', customRoles: 'zt_roles', loginHistory: 'zt_login_history',
+  backupDestinations: 'zt_backup_dests', backupJobs: 'zt_backup_jobs', backupRuns: 'zt_backup_runs', backupLimits: 'zt_backup_limits',
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -182,6 +209,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [mottos, setMottos] = useState<Motto[]>(() => load(LS.mottos, SEED_MOTTOS))
   const [homeSections, setHomeSections] = useState<HomeSection[]>(() => load(LS.homeSections, SEED_HOME_SECTIONS))
   const [shipZones, setShipZones] = useState<ShipZone[]>(() => load(LS.shipZones, SEED_SHIP_ZONES))
+  const [permissions, setPermissions] = useState<PermissionMatrix>(() => {
+    const saved = load<Partial<PermissionMatrix> | null>(LS.permissions, null)
+    return { ...ROLE_PERMISSIONS, ...(saved ?? {}) }
+  })
+  const [customRoles, setCustomRoles] = useState<CustomRole[]>(() => load(LS.customRoles, []))
+  const [loginHistory, setLoginHistory] = useState<LoginEvent[]>(() => load(LS.loginHistory, SEED_LOGIN_HISTORY))
+  const [backupDestinations, setBackupDestinations] = useState<BackupDestination[]>(() => load(LS.backupDestinations, SEED_BACKUP_DESTINATIONS))
+  const [backupJobs, setBackupJobs] = useState<BackupJob[]>(() => load(LS.backupJobs, SEED_BACKUP_JOBS))
+  const [backupRuns, setBackupRuns] = useState<BackupRun[]>(() => load(LS.backupRuns, SEED_BACKUP_RUNS))
+  const [backupLimits, setBackupLimits] = useState<BackupLimits>(() => load(LS.backupLimits, SEED_BACKUP_LIMITS))
   const [logs, setLogs] = useState<LogEntry[]>(() => load(LS.logs, SEED_LOGS))
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => load(LS.adminUnlocked, false))
   const [recent, setRecent] = useState<string[]>(() => load(LS.recent, []))
@@ -203,6 +240,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => save(LS.mottos, mottos), [mottos])
   useEffect(() => save(LS.homeSections, homeSections), [homeSections])
   useEffect(() => save(LS.shipZones, shipZones), [shipZones])
+  useEffect(() => save(LS.permissions, permissions), [permissions])
+  useEffect(() => save(LS.customRoles, customRoles), [customRoles])
+  useEffect(() => save(LS.loginHistory, loginHistory), [loginHistory])
+  useEffect(() => save(LS.backupDestinations, backupDestinations), [backupDestinations])
+  useEffect(() => save(LS.backupJobs, backupJobs), [backupJobs])
+  useEffect(() => save(LS.backupRuns, backupRuns), [backupRuns])
+  useEffect(() => save(LS.backupLimits, backupLimits), [backupLimits])
 
   // §25.4 — restrictions update immediately when an admin changes settings in
   // another tab: re-read the limit keys from localStorage on `storage` events.
@@ -371,11 +415,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const inWishlist = (id: string) => wishlist.includes(id)
 
   // ---------- auth ----------
-  const login = (email: string, password: string) => {
+  const simIp = () => `103.${Math.floor(Math.random() * 200 + 20)}.${Math.floor(Math.random() * 240 + 10)}.${Math.floor(Math.random() * 240 + 10)}`
+
+  const login = (email: string, password: string, method: 'admin' | 'storefront' = 'storefront') => {
     const u = users.find((x) => x.email.toLowerCase() === email.toLowerCase().trim())
-    if (!u) return { ok: false, error: 'No account found with this email.' }
-    if (u.password !== password) return { ok: false, error: 'Incorrect password.' }
+    if (!u) {
+      setLoginHistory((prev) => [{ id: uid('lh-'), email, ts: new Date().toISOString(), ip: simIp(), ok: false, method }, ...prev].slice(0, 100))
+      return { ok: false, error: 'No account found with this email.' }
+    }
+    if (u.password !== password) {
+      setLoginHistory((prev) => [{ id: uid('lh-'), email: u.email, ts: new Date().toISOString(), ip: simIp(), ok: false, method }, ...prev].slice(0, 100))
+      return { ok: false, error: 'Incorrect password.' }
+    }
     setSessionId(u.id)
+    setLoginHistory((prev) => [{ id: uid('lh-'), email: u.email, ts: new Date().toISOString(), ip: simIp(), ok: true, method }, ...prev].slice(0, 100))
     return { ok: true }
   }
   const register = (name: string, email: string, phone: string, password: string) => {
@@ -508,18 +561,78 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // ---------- logs ----------
   const addLog = (action: string, detail: string) =>
-    setLogs((prev) => [{ id: uid('l-'), ts: new Date().toISOString(), user: session?.email ?? 'admin@zerotwoshop.com', action, detail }, ...prev].slice(0, 200))
+    setLogs((prev) => [{ id: uid('l-'), ts: new Date().toISOString(), user: session?.email ?? 'admin@zerotwoshop.com', action, detail, ip: simIp() }, ...prev].slice(0, 200))
   const clearLogs = () => setLogs([])
+
+  // ---------- login history (Phase 4) ----------
+  const recordLogin = (email: string, ok: boolean, method: 'admin' | 'storefront') =>
+    setLoginHistory((prev) => [{ id: uid('lh-'), email, ts: new Date().toISOString(), ip: simIp(), ok, method }, ...prev].slice(0, 100))
+  const clearLoginHistory = () => setLoginHistory([])
+
+  // ---------- backup management (Phase 4, simulated) ----------
+  const saveBackupDestination = (d: BackupDestination) =>
+    setBackupDestinations((prev) => (prev.some((x) => x.id === d.id) ? prev.map((x) => (x.id === d.id ? d : x)) : [...prev, d]))
+  const deleteBackupDestination = (id: string) => {
+    setBackupDestinations((prev) => prev.filter((x) => x.id !== id))
+    setBackupJobs((prev) => prev.map((j) => (j.destinationId === id ? { ...j, destinationId: '', active: false } : j)))
+  }
+  const testBackupDestination = (id: string) =>
+    setBackupDestinations((prev) => prev.map((d) => (d.id === id ? { ...d, lastTestOk: true, lastTestAt: new Date().toISOString() } : d)))
+  const saveBackupJob = (j: BackupJob) =>
+    setBackupJobs((prev) => (prev.some((x) => x.id === j.id) ? prev.map((x) => (x.id === j.id ? j : x)) : [...prev, j]))
+  const deleteBackupJob = (id: string) => {
+    setBackupJobs((prev) => prev.filter((x) => x.id !== id))
+    setBackupRuns((prev) => prev.filter((r) => r.jobId !== id))
+  }
+  const runBackup = (jobId: string) => {
+    const job = backupJobs.find((j) => j.id === jobId)
+    const dest = backupDestinations.find((d) => d.id === job?.destinationId)
+    if (!job || !dest) return
+    const base = job.scope === 'database' ? 13.4 : job.scope === 'media' ? 86 : 118
+    const type: BackupRun['type'] = job.incremental ? 'incremental' : 'full'
+    const size = Math.round((job.incremental ? base * 0.18 : base) * (job.compression === 'gzip' ? 0.42 : 1) * 10) / 10
+    const run: BackupRun = {
+      id: uid('br-'), jobId: job.id, jobName: job.name, startedAt: new Date().toISOString(),
+      sizeMb: size, type, result: 'ok', destination: dest.name,
+    }
+    setBackupRuns((prev) => [run, ...prev].slice(0, 50))
+    setBackupJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, lastRunAt: run.startedAt, lastResult: 'ok' } : j)))
+    addLog('backup.run', `${job.name} → ${dest.name} (${type}, ${size} MB)`)
+  }
+  const updateBackupLimits = (patch: Partial<BackupLimits>) => setBackupLimits((prev) => ({ ...prev, ...patch }))
 
   // ---------- recently viewed ----------
   const pushRecent = (id: string) =>
     setRecent((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, 8))
 
-  // ---------- admin rbac ----------
-  const adminRole: AdminRole = session?.role === 'admin'
+  // ---------- admin rbac (Phase 4 — live granular permissions + custom roles) ----------
+  const adminRole: string = session?.role === 'admin'
     ? (session.adminRole ?? 'super_admin')
     : 'viewer'
-  const canAccess = (section: AdminSection) => ROLE_PERMISSIONS[adminRole]?.includes(section) ?? false
+  const roleLabelOf = (id: string): string => {
+    const custom = customRoles.find((r) => r.id === id)
+    if (custom) return custom.label
+    return ROLE_PERMISSIONS[id as AdminRole] ? (ADMIN_ROLES.find((r) => r.id === id)?.label ?? 'Admin') : 'Custom role'
+  }
+  const canAccess = (section: AdminSection) => {
+    if (adminRole === 'super_admin') return true
+    const custom = customRoles.find((r) => r.id === adminRole)
+    if (custom) return custom.permissions.includes(section)
+    return permissions[adminRole as AdminRole]?.includes(section) ?? false
+  }
+  const updateRolePermissions = (role: AdminRole, sections: AdminSection[]) =>
+    setPermissions((prev) => ({ ...prev, [role]: sections }))
+  const resetPermissions = () => {
+    localStorage.removeItem(LS.permissions)
+    setPermissions({ ...ROLE_PERMISSIONS })
+  }
+  const saveCustomRole = (r: CustomRole) =>
+    setCustomRoles((prev) => (prev.some((x) => x.id === r.id) ? prev.map((x) => (x.id === r.id ? r : x)) : [...prev, r]))
+  const deleteCustomRole = (id: string) => {
+    setCustomRoles((prev) => prev.filter((x) => x.id !== id))
+    // reassign members of the removed role to viewer so nobody is orphaned
+    setUsers((prev) => prev.map((u) => (u.adminRole === id ? { ...u, adminRole: 'viewer' } : u)))
+  }
 
   const value: Store = {
     products, upsertProduct, deleteProduct, resetProducts, productBySlugOrId,
@@ -530,6 +643,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     users, session, login, register, logout, updateProfile, addUser, updateUser, deleteUser,
     addAddress, deleteAddress, setDefaultAddress, changePassword,
     adminRole, canAccess,
+    permissions, updateRolePermissions, resetPermissions, customRoles, saveCustomRole, deleteCustomRole, roleLabelOf,
     orders, placeOrder, setOrderStatus, editOrder,
     coupons, saveCoupon, deleteCoupon, validateCoupon, applyCouponUse,
     reviews: reviews.filter((r) => !reviewsHidden.includes(r.id)),
@@ -543,6 +657,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     homeSections, saveHomeSection, moveHomeSection,
     shipZones, saveShipZone, deleteShipZone,
     logs, addLog, clearLogs,
+    loginHistory, recordLogin, clearLoginHistory,
+    backupDestinations, saveBackupDestination, deleteBackupDestination, testBackupDestination,
+    backupJobs, saveBackupJob, deleteBackupJob, runBackup,
+    backupRuns, backupLimits, updateBackupLimits,
     toasts, toast,
     recent, pushRecent,
     adminUnlocked, unlockAdmin: () => setAdminUnlocked(true),

@@ -3,11 +3,11 @@ import { NavLink, Link, Navigate, useLocation } from '../../lib/router'
 import {
   LayoutDashboard, Package, Shapes, SlidersVertical, Boxes, ShoppingCart, Users, TicketPercent,
   Image, Star, Mail, Truck, CreditCard, Settings, UserCog, ScrollText, LogOut, Store as StoreIcon,
-  ChevronRight, ShieldAlert, Lock, Gauge,
+  ChevronRight, ShieldAlert, Lock, Gauge, DatabaseBackup,
 } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { cx } from '../../lib/utils'
-import { ADMIN_ROLES, roleLabel, SECTION_LABELS } from '../../lib/data'
+import { SECTION_LABELS } from '../../lib/data'
 import type { AdminSection } from '../../lib/types'
 import Toasts from '../../components/Toasts'
 import { PageHead } from './ui'
@@ -30,6 +30,7 @@ const NAV: { to: string; end?: boolean; label: string; icon: React.ElementType; 
   { to: '/admin/settings', label: 'Store Settings', icon: Settings, section: 'settings' },
   { to: '/admin/users', label: 'Admin Users', icon: UserCog, section: 'users' },
   { to: '/admin/logs', label: 'Activity Logs', icon: ScrollText, section: 'logs' },
+  { to: '/admin/backups', label: 'Backup Management', icon: DatabaseBackup, section: 'backups' },
 ]
 
 const DEMO_ACCOUNTS = [
@@ -51,7 +52,7 @@ function AdminLogin() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const account = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim())
-    const r = login(email, password)
+    const r = login(email, password, 'admin')
     if (!r.ok) { setError(r.error ?? 'Login failed'); return }
     if (account?.role !== 'admin') { setError('This account does not have admin access.'); return }
     toast('Welcome to the ZeroTwo admin panel')
@@ -116,7 +117,7 @@ function AccessDenied({ section }: { section: AdminSection }) {
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { session, logout, toast, adminRole, canAccess, updateUser, addLog } = useStore()
+  const { session, logout, toast, adminRole, canAccess, updateUser, addLog, roleLabelOf, customRoles } = useStore()
   const location = useLocation()
 
   if (!session) return <AdminLogin />
@@ -142,10 +143,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const denied = requested && !canAccess(requested.section)
 
   const switchRole = (role: string) => {
-    updateUser(session.id, { adminRole: role as never })
-    addLog('user.role_switch', `${session.email} switched demo role → ${roleLabel(role as never)}`)
-    toast(`Now viewing as ${roleLabel(role as never)}`, 'info')
+    updateUser(session.id, { adminRole: role })
+    addLog('user.role_switch', `${session.email} switched demo role → ${roleLabelOf(role)}`)
+    toast(`Now viewing as ${roleLabelOf(role)}`, 'info')
   }
+
+  /* built-in roles + admin-defined custom roles (Phase 4) */
+  const roleOptions: { id: string; label: string }[] = [
+    { id: 'super_admin', label: 'Super Admin' },
+    { id: 'store_manager', label: 'Store Manager' },
+    { id: 'product_manager', label: 'Product Manager' },
+    { id: 'order_manager', label: 'Order Manager' },
+    { id: 'content_editor', label: 'Content Editor' },
+    { id: 'support_agent', label: 'Support Agent' },
+    { id: 'viewer', label: 'Viewer (read-only)' },
+    ...customRoles.map((r) => ({ id: r.id, label: `${r.label} (custom)` })),
+  ]
 
   return (
     <div className="flex min-h-screen bg-ink">
@@ -161,7 +174,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="border-b border-line px-5 py-3">
           <span className="font-cond text-[9px] uppercase tracking-[0.3em] text-neutral-500">Active role</span>
           <div className="mt-1.5 flex items-center gap-2">
-            <span className="chip bg-zred/15 text-zred !text-[10px]"><ShieldAlert size={11} /> {roleLabel(adminRole)}</span>
+            <span className="chip bg-zred/15 text-zred !text-[10px]"><ShieldAlert size={11} /> {roleLabelOf(adminRole)}</span>
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto p-3">
@@ -222,7 +235,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               className="field !w-44 !py-1.5 text-xs"
               title="Demo role switcher — instantly preview the console as another role"
             >
-              {ADMIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+              {roleOptions.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
             </select>
             <span className="hidden text-xs text-neutral-500 xl:block">{session.email}</span>
           </div>

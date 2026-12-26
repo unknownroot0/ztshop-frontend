@@ -98,6 +98,7 @@ export type AdminSection =
   | 'settings'
   | 'users'
   | 'logs'
+  | 'backups'
 
 export interface User {
   id: string
@@ -108,7 +109,8 @@ export interface User {
   role: 'customer' | 'admin'
   /** Purchase segment used by cart & purchase limits (§25.3). */
   group?: CustomerGroup
-  adminRole?: AdminRole
+  /** Built-in role id or a custom role id (Phase 4 custom roles). */
+  adminRole?: AdminRole | (string & {})
   adminStatus?: 'active' | 'suspended'
   addresses: Address[]
   createdAt: string
@@ -247,6 +249,76 @@ export interface LogEntry {
   user: string
   action: string
   detail: string
+  /** Simulated source IP (Phase 4 IP logging). */
+  ip?: string
+}
+
+/** Sign-in audit trail (Phase 4 login history). */
+export interface LoginEvent {
+  id: string
+  email: string
+  ts: string
+  ip: string
+  ok: boolean
+  method: 'admin' | 'storefront'
+}
+
+/** Phase 4 — admin-defined role with its own permission set. */
+export interface CustomRole {
+  id: string
+  label: string
+  desc: string
+  permissions: AdminSection[]
+}
+
+/** Editable per-role section access (Phase 4 granular permissions). */
+export type PermissionMatrix = Record<AdminRole, AdminSection[]>
+
+/* ---------------- Phase 4 — backup management (simulated) ---------------- */
+
+export interface BackupDestination {
+  id: string
+  kind: 'ssh' | 'sftp' | 'ftp'
+  name: string
+  host: string
+  port: number
+  user: string
+  path: string
+  active: boolean
+  lastTestOk?: boolean
+  lastTestAt?: string
+}
+
+export interface BackupJob {
+  id: string
+  name: string
+  scope: 'database' | 'media' | 'full'
+  schedule: 'manual' | 'daily' | 'weekly' | 'monthly'
+  compression: 'none' | 'gzip'
+  incremental: boolean
+  destinationId: string
+  active: boolean
+  /** Keep N run archives per job. */
+  retention: number
+  lastRunAt?: string
+  lastResult?: 'ok' | 'failed'
+}
+
+export interface BackupRun {
+  id: string
+  jobId: string
+  jobName: string
+  startedAt: string
+  sizeMb: number
+  type: 'full' | 'incremental'
+  result: 'ok' | 'failed'
+  destination: string
+}
+
+/** Superadmin-controlled quotas (Phase 4). */
+export interface BackupLimits {
+  maxDestinations: number
+  maxJobs: number
 }
 
 /* ---------------- Order status flow (Phase 3) ---------------- */
