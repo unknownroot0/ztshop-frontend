@@ -1,11 +1,170 @@
-# ZERO TWO SHOP — Laravel + Inertia (React)
+# ZERO TWO SHOP — Jersey Storefront & Admin Console
 
-Premium football jerseys and sportswear storefront for Bangladesh — refactored from the
-React SPA prototype onto **Laravel 12 + Inertia v3** on the `feat/laravel-inertia` branch.
+Premium football & cricket jersey e-commerce prototype for Bangladesh — a high-end
+black / charcoal / red storefront plus a full admin console, built on
+**Laravel 12 + Inertia v3 + React 19 + TypeScript + Tailwind CSS v4**.
 
-> **Branch context:** `main` keeps the original Vite + React SPA prototype untouched.
-> This branch restructures the same storefront into a Laravel application with Inertia
-> serving the React pages. All prototype UI, flows and demo data are preserved.
+> **Demo project.** No real payments, emails or third-party integrations — catalog,
+> cart, orders and RBAC live in `localStorage` on top of demo seed data. All prices
+> in **৳ BDT**.
+
+| Branch | What it is |
+| --- | --- |
+| `main` | The original Vite + React SPA prototype (frozen) |
+| `feat/laravel-inertia` | **This branch** — the same storefront restructured as a Laravel application |
+
+**Current status:** Phases 1–4 complete · Phase 5 (final testing & polish) pending.
+
+| Phase | Scope | Commit |
+| --- | --- | --- |
+| 1 | Laravel 12 + Inertia port of the SPA (RBAC route guards, layout composition) | `2308af3` |
+| 2 | Product catalog, size pricing, inventory, §25 cart & purchase limits admin | `ca2868e` |
+| 3 | Storefront & e-commerce management + §25.4 client-side cart enforcement | `c67285c` |
+| 4 | Granular permissions, custom roles, IP login history, backup management | `2f32eac` |
+| 5 | Final testing, responsive & polish pass | — pending approval |
+
+---
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Home](docs/screenshots/home.jpg) | ![Shop](docs/screenshots/shop.jpg) |
+| ![Cart with limit banner](docs/screenshots/cart-limit-banner.jpg) | ![Checkout gate](docs/screenshots/checkout-gate.jpg) |
+| ![Invoice](docs/screenshots/invoice.jpg) | ![Cart & purchase limits admin](docs/screenshots/admin-limits.jpg) |
+| ![Permissions matrix](docs/screenshots/admin-permissions.jpg) | ![Backup management](docs/screenshots/admin-backups.jpg) |
+| ![Logs & login history](docs/screenshots/admin-logs.jpg) | |
+
+---
+
+## Demo accounts
+
+All admin accounts share the password **`admin123`**:
+
+| Email | Role |
+| --- | --- |
+| `admin@zerotwoshop.com` | Super Admin (full access, locked permission row) |
+| `manager@zerotwoshop.com` | Store Manager |
+| `catalog@zerotwoshop.com` | Product Manager |
+| `orders@zerotwoshop.com` | Order Manager |
+| `content@zerotwoshop.com` | Content Editor |
+| `support@zerotwoshop.com` | Support Agent |
+| `viewer@zerotwoshop.com` | Viewer (read-only) |
+
+Storefront demo customers: `customer@zerotwoshop.com` / `password` and
+`nusrat@example.com` / `password`. Guests can browse but are subject to guest cart
+limits (configurable).
+
+---
+
+## Feature highlights
+
+### Storefront
+
+- Catalog with live search (debounced), badge / in-stock / special filters, category
+  browsing across Club Kits, National Teams, Cricket World Cup, Retro Classics, Accessories.
+- Product detail with variant-aware pricing, quick view, wishlist and stock indicators.
+- Cart with real-time limit validation, per-line "remaining" hints and disabled
+  add-buttons when a cap is reached.
+- Checkout gated by §25.4 validation: delivery zone selection, payment method
+  (COD / bKash / Nagad / Card) with admin-configurable instructions.
+- Order tracking with a timeline of admin notes, and a **printable invoice** page
+  (`/invoice/{id}`, `ZT-INV-…` numbering, print-optimized CSS).
+- Admin-driven storefront chrome: navigation links, rotating mottos in the footer and
+  home-page section order / visibility are all editable from the admin console.
+
+### Cart & purchase limits (plan §25 / §25.4)
+
+Limits are configured in **Admin → Cart & Purchase Limits** and enforced in the
+browser by a validation engine (`resources/js/lib/cartRules.ts`) on every add / edit
+and re-checked at checkout.
+
+Override chain — the most specific limit wins:
+
+```
+Global defaults → Customer-group override (retail / wholesale / vip) → Per-customer override
+```
+
+| Rule code | Meaning | Effect |
+| --- | --- | --- |
+| `guest_blocked` | Guests are not allowed to order | checkout blocked until login |
+| `guest_value` | Guest cart value cap | blocks add / checkout for guests |
+| `max_distinct` | Max different products per order | blocks add |
+| `max_units` | Max total units per order | blocks add |
+| `max_value` | Max cart value | blocks add |
+| `min_qty` | Order minimum quantity | blocks checkout with banner |
+| `product_min` | Per-product minimum per order | blocks checkout for that line |
+| `product_max` | Per-product maximum per order | clamps quantity |
+| `product_customer_cap` | Per-customer cap on a product | clamps quantity |
+| `product_once` | Product limited to one per customer | clamps to 1 |
+
+Behavior rules:
+
+- Lowering a limit **never deletes items already in the cart** — it shows a warning
+  and blocks checkout until the cart complies (plan §25.6-5).
+- Violations render a "Cart limits (N)" banner with a blocked checkout button and
+  per-line explanations.
+- Limits sync live across browser tabs via `storage` events.
+
+### Admin console (18 screens)
+
+- **Overview, Products, Categories, Variations, Inventory** — catalog & stock management.
+- **Orders** — manual order creation (customer picker with address & pricing
+  pre-fill, line-item editor with size/variant repricing), order editing with an
+  audit timeline, status flow select, invoice shortcut.
+- **Customers** — purchase history drawer and per-customer limit override summary.
+- **Coupons, Reviews, Newsletter** — marketing surfaces.
+- **Banners** — 4 tabs: banners, home-page sections (toggle + reorder), navigation
+  links (CRUD + reorder), mottos (CRUD), each with confirmation dialogs.
+- **Shipping** — parity cards (inside Dhaka / outside Dhaka / free-shipping threshold)
+  and an editable delivery-zone table.
+- **Payments** — per-method toggles, editable checkout instructions, bKash merchant.
+- **Users** — invite, role change, suspend, remove — with guards (cannot remove the
+  last super admin or yourself).
+- **Cart & Purchase Limits** — §25 admin configuration (Phase 2).
+- **Size Pricing** — base ৳1290 + XXL / XXXL surcharge matrix.
+- **Permissions** — editable role × section matrix (Phase 4).
+- **Logs** — activity log + login history with IP, method and failure counts (Phase 4).
+- **Backups** — simulated backup pipeline (Phase 4).
+
+### Order workflow
+
+Status transitions are codified in `ORDER_FLOW` — the admin status select only offers
+legal moves:
+
+```
+Pending ──▶ Confirmed ──▶ Printing ──▶ Shipped ──▶ Delivered
+   │             │             │            │
+   └─────────────┴─────────────┴────────────┴──▶ Cancelled
+```
+
+(Forward jumps are allowed, e.g. `Pending → Printing`; `Delivered` and `Cancelled`
+are terminal. Every transition can carry an audit note on the order timeline.)
+
+### Access control
+
+- Role model with a persisted **permission matrix** (role × admin section); the super
+  admin row is locked and always full.
+- **Custom roles** — create a role from section checkboxes, assign it, delete it
+  (members fall back to viewer).
+- **Login history** — email, simulated IP, method (storefront / admin), success /
+  failure with failure counters, one-click clear.
+- Route guards: `EnsureUserHasRole` middleware on all `/admin/*` routes.
+
+### Backup management (simulated)
+
+- Destinations with **SSH / SFTP / FTP** protocol segmentation and "test connection".
+- Jobs with scope, schedule, gzip and incremental flags, retention policy.
+- Run history (last 50 runs) with size calculations; super-admin-only quota cards.
+- Clearly labeled as simulated — no real servers are contacted.
+
+### Pricing engine
+
+| Item | Value |
+| --- | --- |
+| Base price | ৳1290 |
+| XXL / XXXL surcharge | +৳500 each (admin-configurable, env: `SHOP_SURCHARGE_XXL` / `SHOP_SURCHARGE_XXXL`) |
+| Free shipping threshold | ৳4000 |
 
 ---
 
@@ -17,17 +176,22 @@ React SPA prototype onto **Laravel 12 + Inertia v3** on the `feat/laravel-inerti
 | Pages | Inertia (`inertiajs/inertia-laravel` + `@inertiajs/react` v3) |
 | Frontend | React 19, TypeScript, Vite 8 + `laravel-vite-plugin` |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) |
-| Demo state | `localStorage` (catalog, cart, orders, RBAC — see below) |
+| Demo state | `localStorage` (catalog, cart, orders, RBAC) with `storage`-event sync |
+
+**Surface:** 43 routes → 40 Inertia pages (14 storefront, 8 account, 18 admin) backed
+by 18 admin screen implementations.
 
 ## Quickstart
 
 ```bash
+cd zerotwo-shop
+
 # backend
 composer install
 cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
-php artisan migrate --seed   # RBAC demo admins + categories + starter catalog
+php artisan migrate --seed   # 7 RBAC demo admins + categories + starter catalog
 
 # frontend
 npm install
@@ -44,76 +208,53 @@ npm run dev                  # Vite dev server, then `php artisan serve`
 ```
 zerotwo-shop/
 ├── app/
-│   ├── Http/Controllers/PageController.php   # one render method per Inertia page
+│   ├── Http/Controllers/PageController.php        # one render method per Inertia page
 │   ├── Http/Middleware/HandleInertiaRequests.php  # shared props: auth, flash, shop
 │   ├── Http/Middleware/EnsureUserHasRole.php      # admin RBAC route guard
-│   └── Models/                                  # User, Category, Product, Order, OrderItem
+│   └── Models/                                    # User, Category, Product, Order, OrderItem
 ├── bootstrap/app.php                        # middleware + 'role' alias registration
 ├── config/
-│   ├── shop.php                             # pricing engine parity (see below)
-│   └── roles.php                            # admin RBAC matrix parity (see below)
+│   ├── shop.php                             # pricing engine parity (৳1290 + size surcharges)
+│   └── roles.php                            # admin RBAC matrix parity
 ├── database/migrations/                     # users(+role), cache, jobs, catalog, orders
-├── database/seeders/DatabaseSeeder.php      # 7 admin RBAC accounts + catalog
+├── database/seeders/DatabaseSeeder.php      # 7 admin RBAC accounts + customers + catalog
+├── docs/screenshots/                        # images used by this README
 ├── resources/js/
 │   ├── app.tsx                              # createInertiaApp bootstrap
 │   ├── lib/router.tsx                       # react-router → Inertia compatibility layer
-│   ├── lib/store.tsx                        # demo store (localStorage) — unchanged
+│   ├── lib/store.tsx                        # demo store (localStorage) — cart, orders, RBAC, backups
+│   ├── lib/cartRules.ts                     # §25.4 validation engine (10 rule codes)
+│   ├── lib/types.ts                         # ORDER_FLOW, limits, roles, backup & nav types
+│   ├── lib/data.ts                          # seed data (nav links, mottos, zones, backups…)
 │   ├── components/                          # SiteLayout, Header, Footer, cards…
-│   ├── screens/                             # the original page components (moved from src/pages)
-│   └── Pages/                               # 37 Inertia pages composing screens + layouts
-├── resources/css/app.css                    # Tailwind v4 entry (moved from src/index.css)
+│   ├── screens/                             # storefront page components
+│   ├── screens/admin/                       # 18 admin screens + layout
+│   └── Pages/                               # 40 Inertia pages composing screens + layouts
+├── resources/css/app.css                    # Tailwind v4 entry + invoice print CSS
 └── routes/web.php                           # every URL → Inertia::render('Page')
 ```
 
 ### How the port works
 
-- **Routes are server-owned.** `routes/web.php` maps each URL to `PageController`, which
-  calls `Inertia::render('Page/Name', [...])`. The React page components under
-  `resources/js/Pages` are resolved by name — no client-side route table anymore.
+- **Routes are server-owned.** `routes/web.php` maps each URL to `PageController`,
+  which calls `Inertia::render('Page/Name', [...])`. The React page components under
+  `resources/js/Pages` are resolved by name — no client-side route table.
 - **Layouts compose per page.** The former `<Outlet>` nesting
   (`SiteLayout` → `AccountLayout` → screen) is reproduced by the `Pages/*` wrappers;
-  the layouts now take `children` instead of router outlets.
-- **A small compatibility layer keeps components untouched.** `resources/js/lib/router.tsx`
-  re-exposes `Link`, `NavLink`, `Navigate`, `useNavigate`, `useParams`, `useLocation` and
-  `useSearchParams` with the react-router signatures, backed by `@inertiajs/react`.
-  Navigation therefore runs through real Inertia visits while the screens keep their
-  original code. Route parameters travel as the `params` page prop (always passed by
-  `PageController`); query-string state (shop filters, tracking) stays client-side for
-  the demo. Migrate page-by-page to native Inertia APIs and delete the shim later.
-- **Demo data still lives in `localStorage`.** Per the original product decision the
-  storefront runs on demonstration data (`lib/store.tsx`, `lib/data.ts`) — no real
-  authentication, payments or order fulfilment. The Laravel layer ships the schema,
-  models and seeders the API-driven phase will consume.
+  layouts take `children` instead of router outlets.
+- **A small compatibility layer keeps screens untouched.** `resources/js/lib/router.tsx`
+  re-exposes `Link`, `NavLink`, `Navigate`, `useNavigate`, `useParams`, `useLocation`
+  and `useSearchParams` with the react-router signatures, backed by `@inertiajs/react`.
+  Navigation runs through real Inertia visits while the screens keep their original
+  code. Route parameters travel as the `params` page prop.
+- **Admin state is localStorage on purpose.** The prototype runs without a real
+  backend database for shop data; Laravel provides auth, RBAC guards, routing and the
+  page shell. Swapping in real Eloquent-backed mutations is the natural next step
+  beyond the prototype scope.
 
-### Pricing engine parity
+## Demo disclaimer
 
-`config/shop.php` mirrors the client demo settings: base kit price **৳1290**,
-**+৳500** surcharge for XXL/XXXL (admin-configurable), ৳900 player-version upcharge,
-৳150 name/number printing fees, Dhaka/outside shipping and the free-shipping threshold.
-`HandleInertiaRequests` shares `shop.*` with every page so the React engine can
-hydrate from server config once wired.
-
-### Admin RBAC parity
-
-`config/roles.php` mirrors the 7 demo admin roles (Super Admin, Store Manager,
-Product Manager, Order Manager, Content Editor, Support Agent, Viewer) and their
-16-section permission matrix from the console. `EnsureUserHasRole` is registered as
-the `role` middleware alias; guard admin routes with `->middleware(['auth', 'role'])`
-when Laravel authentication lands. `DatabaseSeeder` creates the same 7 demo accounts
-the admin login screen advertises (`admin123` demo password).
-
-## Demonstration scope
-
-- Storefront, customer account area and admin console are **front-end demonstrations**
-  with deterministic demo data in the browser's `localStorage`.
-- No real payment gateway, e-mail dispatch or fulfilment — checkout is a UI flow.
-- Demo admin logins are documented in the admin sign-in screen; they are not real
-  credentials.
-
-## Roadmap (suggested next PRs)
-
-1. Serve catalog, orders and settings from Eloquent via `PageController` props and
-   replace the client seeds (the migrations/seeders/models are already in place).
-2. Laravel authentication (Breeze-style) + move the RBAC guard server-side.
-3. Replace the react-router compatibility shim with native Inertia APIs.
-4. Server-side shop filtering/pagination (`useSearchParams` → `router.visit`).
+- No real payments are processed; COD / bKash / Nagad / Card flows are UI only.
+- Catalog, orders, users and limits reset with the browser (localStorage) or by
+  re-running `php artisan migrate --seed`.
+- Login history IPs and backup runs are simulated values generated in the browser.
