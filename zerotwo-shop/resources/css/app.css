@@ -277,3 +277,12 @@ select.field {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---- Invoice (Phase 3) ---- */
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff !important; }
+  .invoice-sheet { border: none !important; box-shadow: none !important; background: #fff !important; color: #111 !important; }
+  .invoice-sheet * { color: #111 !important; }
+  header, footer, .no-print { display: none !important; }
+}

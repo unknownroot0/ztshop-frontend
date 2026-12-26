@@ -1,15 +1,19 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from '../lib/router'
-import { CheckCircle2, CreditCard, Truck, ChevronLeft } from 'lucide-react'
+import { CheckCircle2, CreditCard, Truck, ChevronLeft, ShieldAlert, FileText } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt, cx } from '../lib/utils'
+import { validateCart, type CartContext } from '../lib/cartRules'
 import ProductVisual from '../components/ProductVisual'
 import type { Order } from '../lib/types'
 
 const STEPS = ['Information', 'Shipping', 'Payment', 'Done']
 
 export default function Checkout() {
-  const { cart, products, settings, cartSubtotal, placeOrder, validateCoupon, applyCouponUse, toast, session, clearCart } = useStore()
+  const {
+    cart, products, settings, cartSubtotal, placeOrder, validateCoupon, applyCouponUse, toast, session, clearCart,
+    limits, productLimits, customerLimits, orders, shipZones,
+  } = useStore()
   const [sp] = useSearchParams()
   const nav = useNavigate()
 
@@ -28,7 +32,7 @@ export default function Checkout() {
     area: session?.addresses.find((a) => a.isDefault)?.area ?? '',
     city: session?.addresses.find((a) => a.isDefault)?.city ?? 'Dhaka',
     postcode: session?.addresses.find((a) => a.isDefault)?.postcode ?? '1212',
-    zone: 'inside',
+    zone: shipZones.find((z) => z.active)?.id ?? '',
     payment: 'cod',
     bkashNumber: '',
     cardNumber: '',
@@ -36,10 +40,22 @@ export default function Checkout() {
   })
   const [order, setOrder] = useState<Order | null>(null)
 
+  /* §25.4 — full cart validation before checkout (re-checked on every change) */
+  const ctx: CartContext = { limits, productLimits, customerLimits, products, settings, session, orders, cart }
+  const validation = useMemo(() => validateCart(ctx), [cart, limits, productLimits, customerLimits, session, orders, products, settings])
+
+  const activeZones = shipZones.filter((z) => z.active)
+  const zone = activeZones.find((z) => z.id === form.zone) ?? activeZones[0]
+
   const discount = useMemo(() => !coupon ? 0 : coupon.kind === 'percent' ? Math.round(cartSubtotal * coupon.value / 100) : coupon.kind === 'fixed' ? coupon.value : 0, [coupon, cartSubtotal])
-  const shipping = coupon?.kind === 'shipping' ? 0 : form.zone === 'inside' ? settings.shipDhaka : settings.shipOutside
+  const shipping = coupon?.kind === 'shipping' ? 0 : (zone?.fee ?? 0)
   const total = Math.max(0, cartSubtotal - discount) + shipping
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
+
+  /* keep the zone valid when admin edits zones or on first load */
+  useEffect(() => {
+    if (!zone && form.zone !== activeZones[0]?.id) set({ zone: activeZones[0]?.id ?? '' })
+  }, [activeZones.length])
 
   const validateStep0 = () => {
     if (!form.name.trim() || !form.email.trim() || !form.phone.trim() || !form.line1.trim() || !form.area.trim()) {
@@ -50,6 +66,9 @@ export default function Checkout() {
   }
 
   const confirmOrder = () => {
+    /* §25.4 — server-side-style re-validation right before order placement */
+    const re = validateCart({ limits, productLimits, customerLimits, products, settings, session, orders, cart })
+    if (!re.ok) { toast(re.violations[0].message, 'warn'); return }
     if (form.payment === 'bkash' && form.bkashNumber.length < 11) { toast('Enter a valid bKash number', 'warn'); return }
     if (form.payment === 'card' && form.cardNumber.replace(/\s/g, '').length < 12) { toast('Enter a demo card number', 'warn'); return }
     const o = placeOrder({
@@ -73,6 +92,8 @@ export default function Checkout() {
       address: { name: form.name, phone: form.phone, line1: form.line1, area: form.area, city: form.city, postcode: form.postcode },
       payment: form.payment === 'cod' ? 'Cash on Delivery' : form.payment === 'bkash' ? 'bKash' : form.payment === 'nagad' ? 'Nagad' : 'Card (Demo)',
       status: 'Pending' as const,
+      notes: form.notes || undefined,
+      zone: zone?.zone,
     })
     applyCouponUse(coupon?.code ?? '')
     setOrder(o)
@@ -98,6 +119,7 @@ export default function Checkout() {
           </dl>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <button onClick={() => { clearCart(); nav('/track-order?id=' + order.id) }} className="btn btn-red">Track this order</button>
+            <button onClick={() => { clearCart(); nav('/invoice/' + order.id) }} className="btn btn-dark"><FileText size={15} /> View invoice</button>
             <Link to="/shop" className="btn btn-ghost">Continue shopping</Link>
           </div>
           <p className="mt-6 text-xs text-neutral-500">This is a demonstration prototype — no payment was processed and no real order will be fulfilled.</p>
@@ -111,6 +133,26 @@ export default function Checkout() {
       <div className="mx-auto max-w-3xl px-4 py-24 text-center">
         <h1 className="h-display text-4xl">Nothing to check out</h1>
         <Link to="/shop" className="btn btn-red mt-8">Shop jerseys</Link>
+      </div>
+    )
+  }
+
+  /* §25.4 — hard gate: no checkout while any cart restriction is violated */
+  if (!validation.ok) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 md:py-24">
+        <div className="card p-8">
+          <span className="mx-auto grid h-16 w-16 place-items-center border border-amber-500/40 bg-amber-500/10 text-amber-400"><ShieldAlert size={30} /></span>
+          <h1 className="h-display mt-6 text-center text-4xl">Checkout <span className="text-amber-400">Blocked</span></h1>
+          <p className="mt-3 text-center text-sm text-neutral-400">Cart restrictions are currently violated. Your items were not removed — resolve the issues below and return to checkout.</p>
+          <ul className="mt-6 space-y-2 border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200/90">
+            {validation.violations.map((v, i) => <li key={i}>· {v.message}</li>)}
+          </ul>
+          <div className="mt-8 flex justify-center gap-3">
+            <Link to="/cart" className="btn btn-red">Back to cart</Link>
+            <Link to="/shop" className="btn btn-ghost">Continue shopping</Link>
+          </div>
+        </div>
       </div>
     )
   }
@@ -178,18 +220,15 @@ export default function Checkout() {
             <>
               <h2 className="h-display text-3xl">Shipping <span className="text-zred">Method</span></h2>
               <div className="mt-6 space-y-3">
-                {[
-                  { id: 'inside', t: 'Inside Dhaka — ৳80', d: '1–2 days · Pathao or ZT fleet', fee: settings.shipDhaka },
-                  { id: 'outside', t: 'Outside Dhaka — ৳130', d: '2–4 days · Steadfast courier', fee: settings.shipOutside },
-                ].map((z) => (
+                {activeZones.map((z) => (
                   <button key={z.id} onClick={() => set({ zone: z.id })}
                     className={cx('card flex w-full items-center gap-4 p-4 text-left transition-all', form.zone === z.id ? 'border-zred' : 'hover:border-white/30')}>
                     <span className={cx('grid h-5 w-5 place-items-center rounded-full border-2', form.zone === z.id ? 'border-zred' : 'border-line')}>
                       {form.zone === z.id && <span className="h-2.5 w-2.5 rounded-full bg-zred" />}
                     </span>
                     <span className="flex-1">
-                      <span className="font-cond font-semibold uppercase tracking-wide">{z.t}</span>
-                      <span className="block text-xs text-neutral-400">{z.d}</span>
+                      <span className="font-cond font-semibold uppercase tracking-wide">{z.zone} — {bdt(z.fee)}</span>
+                      <span className="block text-xs text-neutral-400">{z.time} · {z.courier}</span>
                     </span>
                     {coupon?.kind === 'shipping' && <span className="chip bg-emerald-500/15 text-emerald-400">Free by coupon</span>}
                   </button>
@@ -233,6 +272,7 @@ export default function Checkout() {
                 <div className="mt-4 max-w-xs">
                   <label className="mb-1.5 block text-xs text-neutral-500">bKash number</label>
                   <input value={form.bkashNumber} onChange={(e) => set({ bkashNumber: e.target.value.replace(/\D/g, '').slice(0, 11) })} className="field" placeholder="01XXXXXXXXX" />
+                  <p className="mt-2 text-xs text-neutral-500">Merchant: <b className="text-neutral-300">{settings.bkashMerchant}</b> (demo)</p>
                 </div>
               )}
               {form.payment === 'card' && (
@@ -240,6 +280,12 @@ export default function Checkout() {
                   <label className="mb-1.5 block text-xs text-neutral-500">Card number (demo)</label>
                   <input value={form.cardNumber} onChange={(e) => set({ cardNumber: e.target.value.replace(/[^\d]/g, '').replace(/(.{4})/g, '$1 ').trim().slice(0, 19) })} className="field" placeholder="4111 1111 1111 1111" />
                 </div>
+              )}
+              {/* admin-configured instructions (Phase 3 payment management) */}
+              {settings.paymentNotes?.[form.payment as keyof typeof settings.paymentNotes] && (
+                <p className="mt-4 border border-dashed border-line bg-panel/40 p-3 text-xs text-neutral-400">
+                  {settings.paymentNotes[form.payment as keyof typeof settings.paymentNotes]}
+                </p>
               )}
               <div className="mt-8 flex flex-wrap gap-3">
                 <button onClick={confirmOrder} className="btn btn-red !px-8">Place demo order · {bdt(total)}</button>
@@ -274,7 +320,7 @@ export default function Checkout() {
             <dl className="mt-5 space-y-2.5 border-t border-line pt-4 text-sm">
               <div className="flex justify-between"><dt className="text-neutral-400">Subtotal</dt><dd className="num-font">{bdt(cartSubtotal)}</dd></div>
               {discount > 0 && <div className="flex justify-between text-emerald-400"><dt>Discount ({coupon?.code})</dt><dd className="num-font">−{bdt(discount)}</dd></div>}
-              <div className="flex justify-between"><dt className="text-neutral-400">Shipping</dt><dd className="num-font">{shipping === 0 ? <span className="text-emerald-400">FREE</span> : bdt(shipping)}</dd></div>
+              <div className="flex justify-between"><dt className="text-neutral-400">Shipping {zone ? `(${zone.zone})` : ''}</dt><dd className="num-font">{shipping === 0 ? <span className="text-emerald-400">FREE</span> : bdt(shipping)}</dd></div>
               <div className="flex justify-between border-t border-line pt-3 text-lg"><dt className="font-cond font-semibold uppercase">Total</dt><dd className="num-font text-2xl text-zred">{bdt(total)}</dd></div>
             </dl>
           </div>

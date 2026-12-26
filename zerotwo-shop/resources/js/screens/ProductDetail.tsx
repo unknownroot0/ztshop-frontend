@@ -78,7 +78,7 @@ export default function ProductDetail() {
     if (isJersey && !size) { toast('Please select a size first', 'warn'); return }
     if (size && selectedLeft !== null && selectedLeft <= 0) { toast(`Size ${size} is sold out`, 'warn'); return }
     if (qty > qtyCap) { toast(`Only ${qtyCap} unit(s) available${size ? ` in ${size}` : ''}`, 'warn'); return }
-    addToCart({
+    const r = addToCart({
       productId: product.id,
       size: (size ?? 'OS') as Size,
       version,
@@ -86,7 +86,9 @@ export default function ProductDetail() {
       customName: name.trim() || undefined,
       customNumber: number.trim() || undefined,
     })
-    toast(`${product.name}${size ? ` · ${size}` : ''} added to cart`)
+    if (!r.ok) { toast(r.message ?? 'Could not add to cart', 'warn'); return }
+    if (r.message) toast(r.message, 'warn')
+    else toast(`${product.name}${size ? ` · ${size}` : ''} added to cart`)
     if (goCart) nav('/cart')
   }
 

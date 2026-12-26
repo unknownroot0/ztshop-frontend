@@ -1,4 +1,4 @@
-import {  useMemo, useState  } from 'react'
+import React, {  useMemo, useState  } from 'react'
 import { Link } from '../lib/router'
 import { ArrowRight, Trophy, Shield, Sparkles, ChevronLeft, ChevronRight, Quote, Printer, Truck, BadgeCheck, Zap } from 'lucide-react'
 import { useStore } from '../lib/store'
@@ -414,20 +414,27 @@ function Values() {
 
 /* ================= PAGE ================= */
 export default function Home() {
-  const { banners } = useStore()
+  const { banners, homeSections } = useStore()
   const hero = banners.find((b) => b.slot === 'hero' && b.active)
+
+  /* homepage management (Phase 3) — admin controls visibility + order of blocks */
+  const SECTION_MAP: Record<string, React.ReactNode> = {
+    hero: <Hero key="hero" title={hero?.title ?? 'WEAR THE GAME'} subtitle={hero?.subtitle ?? 'Premium club, national and cricket jerseys — printed your way, delivered across Bangladesh.'} />,
+    clubs: <ShopByClubs key="clubs" />,
+    featured: <Featured key="featured" />,
+    national: <National key="national" />,
+    cricket: <CricketCampaign key="cricket" />,
+    retro: <Retro key="retro" />,
+    customization: <Customization key="customization" />,
+    promo: <PromoBanners key="promo" />,
+    testimonials: <Testimonials key="testimonials" />,
+  }
+  const ordered = homeSections.filter((s) => s.active && SECTION_MAP[s.id]).map((s) => SECTION_MAP[s.id])
+
   return (
     <>
-      <Hero title={hero?.title ?? 'WEAR THE GAME'} subtitle={hero?.subtitle ?? 'Premium club, national and cricket jerseys — printed your way, delivered across Bangladesh.'} />
-      <ShopByClubs />
-      <Featured />
-      <National />
-      <CricketCampaign />
-      <Retro />
-      <Customization />
-      <PromoBanners />
+      {ordered.length > 0 ? ordered : <Hero title="WEAR THE GAME" subtitle="Premium club, national and cricket jerseys — printed your way, delivered across Bangladesh." />}
       <RecentStrip title="Back In Your Locker" />
-      <Testimonials />
       <Values />
     </>
   )

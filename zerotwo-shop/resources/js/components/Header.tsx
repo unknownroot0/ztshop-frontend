@@ -133,16 +133,9 @@ function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }
 }
 
 /* ---------------- Main header ---------------- */
-const NAV = [
-  { to: '/shop/club', label: 'Clubs', mega: true },
-  { to: '/shop/national', label: 'National' },
-  { to: '/shop/cricket', label: 'Cricket' },
-  { to: '/shop/retro', label: 'Retro' },
-  { to: '/shop/accessories', label: 'Sportswear' },
-]
 
 export default function Header() {
-  const { cartCount, wishlist, session } = useStore()
+  const { cartCount, wishlist, session, navLinks } = useStore()
   const [searchOpen, setSearchOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
@@ -152,6 +145,9 @@ export default function Header() {
     window.addEventListener('scroll', fn, { passive: true })
     return () => window.removeEventListener('scroll', fn)
   }, [])
+
+  /* dynamic navigation (Phase 3) — admin-managed links from Banners & Homepage */
+  const NAV = navLinks.filter((l) => l.active).map((l) => ({ to: l.to, label: l.label, mega: l.to === '/shop/club' }))
 
   return (
     <>
@@ -222,7 +218,6 @@ export default function Header() {
                 {item.label} <span className="text-zred">→</span>
               </Link>
             ))}
-            <Link to="/track-order" onClick={() => setMobileOpen(false)} className="flex items-center justify-between border-b border-line py-3.5 font-cond text-base font-semibold uppercase tracking-wider text-neutral-200 hover:text-zred">Track Order <span className="text-zred">→</span></Link>
             <Link to="/about" onClick={() => setMobileOpen(false)} className="flex items-center justify-between border-b border-line py-3.5 font-cond text-base font-semibold uppercase tracking-wider text-neutral-200 hover:text-zred">About <span className="text-zred">→</span></Link>
             <Link to="/contact" onClick={() => setMobileOpen(false)} className="flex items-center justify-between border-b border-line py-3.5 font-cond text-base font-semibold uppercase tracking-wider text-neutral-200 hover:text-zred">Contact <span className="text-zred">→</span></Link>
             <Link to="/faq" onClick={() => setMobileOpen(false)} className="flex items-center justify-between border-b border-line py-3.5 font-cond text-base font-semibold uppercase tracking-wider text-neutral-200 hover:text-zred">FAQ <span className="text-zred">→</span></Link>

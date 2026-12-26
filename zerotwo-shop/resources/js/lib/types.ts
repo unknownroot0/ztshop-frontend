@@ -153,6 +153,14 @@ export interface Order {
   status: OrderStatus
   timeline: { status: OrderStatus | 'Placed'; ts: string; note?: string }[]
   createdAt: string
+  /** Customer note captured at checkout. */
+  notes?: string
+  /** Shipping zone name chosen at checkout (Phase 3). */
+  zone?: string
+  /** Invoice number — generated on placement (Phase 3). */
+  invoiceNo?: string
+  /** true when the order was created from the admin console. */
+  manual?: boolean
 }
 
 export interface Coupon {
@@ -182,6 +190,10 @@ export interface Settings {
   supportPhone: string
   supportEmail: string
   lowStockThreshold: number
+  /** Checkout instructions shown under each payment method (Phase 3). */
+  paymentNotes: { cod: string; bkash: string; nagad: string; card: string }
+  /** bKash merchant number displayed at checkout (demo). */
+  bkashMerchant: string
 }
 
 export interface Banner {
@@ -194,12 +206,59 @@ export interface Banner {
   active: boolean
 }
 
+/* ---------------- Phase 3 — dynamic storefront content ---------------- */
+
+/** Storefront navigation link managed from Banners & Homepage (§ Phase 3 dynamic navigation). */
+export interface NavLinkT {
+  id: string
+  label: string
+  to: string
+  active: boolean
+}
+
+/** Rotating brand motto (Phase 3 rotating motto collection). */
+export interface Motto {
+  id: string
+  text: string
+  active: boolean
+}
+
+/** Visibility + order of the homepage content blocks (Phase 3 homepage management). */
+export interface HomeSection {
+  id: string
+  label: string
+  active: boolean
+}
+
+/** Editable shipping zone (Phase 3 shipping management). */
+export interface ShipZone {
+  id: string
+  zone: string
+  areas: string
+  fee: number
+  time: string
+  courier: string
+  active: boolean
+}
+
 export interface LogEntry {
   id: string
   ts: string
   user: string
   action: string
   detail: string
+}
+
+/* ---------------- Order status flow (Phase 3) ---------------- */
+
+/** Allowed status transitions — the admin status select only offers these. */
+export const ORDER_FLOW: Record<OrderStatus, OrderStatus[]> = {
+  Pending: ['Confirmed', 'Printing', 'Cancelled'],
+  Confirmed: ['Printing', 'Shipped', 'Cancelled'],
+  Printing: ['Shipped', 'Cancelled'],
+  Shipped: ['Delivered', 'Cancelled'],
+  Delivered: [],
+  Cancelled: [],
 }
 
 /* ---------------- Cart & purchase limits (plan §25) ---------------- */

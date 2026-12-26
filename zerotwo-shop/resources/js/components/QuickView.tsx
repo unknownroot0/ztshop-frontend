@@ -38,8 +38,10 @@ export default function QuickView({ product, onClose }: { product: Product | nul
 
   const add = (goCart?: boolean) => {
     if (isJersey && !size) { toast('Please select a size first', 'warn'); return }
-    addToCart({ productId: product.id, size: (size ?? 'OS') as Size, version, qty })
-    toast(`${product.name}${size ? ` · ${size}` : ''} added to cart`)
+    const r = addToCart({ productId: product.id, size: (size ?? 'OS') as Size, version, qty })
+    if (!r.ok) { toast(r.message ?? 'Could not add to cart', 'warn'); return }
+    if (r.message) toast(r.message, 'warn')
+    else toast(`${product.name}${size ? ` · ${size}` : ''} added to cart`)
     if (goCart) onClose()
   }
 

@@ -1,20 +1,113 @@
 import {  useMemo, useState  } from 'react'
-import { Search, Eye, ShoppingBag } from 'lucide-react'
+import { Search, Eye, ShoppingBag, Plus, Trash2, FileText, Pencil } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { bdt, formatDate, formatDateTime, cx } from '../../lib/utils'
-import { PageHead, TH, TD, TableWrap, Drawer, EmptyState, EmptyRow } from './ui'
-import type { Order, OrderStatus } from '../../lib/types'
+import { ORDER_FLOW } from '../../lib/types'
+import { PageHead, TH, TD, TableWrap, Drawer, Modal, Field, ConfirmDialog, EmptyState, EmptyRow } from './ui'
+import type { Order, OrderStatus, OrderItem, Size, Version } from '../../lib/types'
 
 const STATUSES: OrderStatus[] = ['Pending', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Cancelled']
-const COLOR: Record<string, string> = {
+export const COLOR: Record<string, string> = {
   Pending: '#f59e0b', Confirmed: '#3b82f6', Printing: '#a855f7', Shipped: '#06b6d4', Delivered: '#10b981', Cancelled: '#e5152c',
 }
 
+interface DraftItem extends OrderItem { }
+
 export default function AdminOrders() {
-  const { orders, setOrderStatus, toast, addLog } = useStore()
+  const {
+    orders, setOrderStatus, editOrder, placeOrder, toast, addLog,
+    products, users, settings,
+  } = useStore()
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [view, setView] = useState<Order | null>(null)
+  const [confirmingCreate, setConfirmingCreate] = useState(false)
+
+  /* ---------- manual order creator (Phase 3) ---------- */
+  const [createOpen, setCreateOpen] = useState(false)
+  const [draft, setDraft] = useState(() => newDraft())
+
+  function newDraft() {
+    return {
+      email: '',
+      userId: '',
+      items: [] as DraftItem[],
+      payment: 'Cash on Delivery',
+      zone: 'Inside Dhaka',
+      address: { name: '', phone: '', line1: '', area: '', city: 'Dhaka', postcode: '1212' },
+    }
+  }
+
+  const draftSubtotal = draft.items.reduce((s, i) => s + i.unit * i.qty, 0)
+  const draftShipping = draftSubtotal >= settings.freeShipOver ? 0 : (draft.zone === 'Inside Dhaka' ? settings.shipDhaka : settings.shipOutside)
+  const draftTotal = Math.max(0, draftSubtotal) + draftShipping
+
+  const addDraftItem = (productId: string) => {
+    const p = products.find((x) => x.id === productId)
+    if (!p) return
+    if (draft.items.some((i) => i.productId === productId)) { toast('Product already in the draft order', 'warn'); return }
+    const size: Size = p.isJersey ? (p.sizes[0] ?? 'M') : 'OS'
+    const version: Version = 'fan'
+    const unit = p.isJersey
+      ? p.basePrice + (size === 'XXL' ? settings.surchargeXXL : size === 'XXXL' ? settings.surchargeXXXL : 0)
+      : p.basePrice
+    setDraft((d) => ({ ...d, items: [...d.items, { productId: p.id, name: p.name, team: p.team, size, version, qty: 1, unit }] }))
+  }
+
+  const createOrder = () => {
+    if (!draft.email.trim() || !draft.address.name.trim() || draft.items.length === 0) {
+      toast('Customer email, name and at least one item are required', 'warn'); return
+    }
+    const o = placeOrder({
+      userId: draft.userId || undefined,
+      email: draft.email,
+      items: draft.items,
+      subtotal: draftSubtotal,
+      discount: 0,
+      shipping: draftShipping,
+      total: draftTotal,
+      address: { ...draft.address },
+      payment: draft.payment,
+      status: 'Confirmed' as const,
+      zone: draft.zone,
+    })
+    setOrderStatus(o.id, 'Confirmed', `Manual order created by ${'admin'} — ${draft.items.length} item(s)`)
+    addLog('order.create', `Manual order ${o.id} for ${draft.email} (${draft.items.length} items, ${bdt(draftTotal)})`)
+    toast(`Order ${o.id} created`)
+    setCreateOpen(false)
+    setDraft(newDraft())
+    setConfirmingCreate(false)
+  }
+
+  /* ---------- order editor (Phase 3) ---------- */
+  const [editing, setEditing] = useState<Order | null>(null)
+  const [editDraft, setEditDraft] = useState<{ items: OrderItem[]; address: Order['address']; payment: string; note: string } | null>(null)
+
+  const openEditor = (o: Order) => {
+    setEditing(o)
+    setEditDraft({ items: JSON.parse(JSON.stringify(o.items)), address: { ...o.address }, payment: o.payment, note: '' })
+  }
+
+  const editSubtotal = editDraft?.items.reduce((s, i) => s + i.unit * i.qty, 0) ?? 0
+
+  const saveEdit = () => {
+    if (!editing || !editDraft) return
+    if (editDraft.items.length === 0) { toast('An order needs at least one item', 'warn'); return }
+    const diff = editSubtotal !== editing.subtotal
+    editOrder(editing.id, {
+      items: editDraft.items,
+      subtotal: editSubtotal,
+      shipping: editDraft.items.length ? editing.shipping : 0,
+      total: Math.max(0, editSubtotal - editing.discount) + (editDraft.items.length ? editing.shipping : 0),
+      address: editDraft.address,
+      payment: editDraft.payment,
+    }, `Order edited by admin${editDraft.note ? `: ${editDraft.note}` : ''}${diff ? ` — subtotal now ${bdt(editSubtotal)}` : ''}`)
+    addLog('order.edit', `${editing.id} edited (subtotal ${bdt(editSubtotal)})`)
+    toast(`Order ${editing.id} updated`)
+    setEditing(null)
+    setEditDraft(null)
+    setView(null)
+  }
 
   const list = useMemo(() => {
     let l = orders
@@ -31,9 +124,19 @@ export default function AdminOrders() {
     toast(`${o.id} marked ${s}`)
   }
 
+  const nextStatuses = (s: OrderStatus) => ORDER_FLOW[s] ?? []
+
   return (
     <div className="space-y-6">
-      <PageHead title="Order Management" sub={`${orders.length} orders · click a row to view & advance status`} />
+      <PageHead
+        title="Order Management"
+        sub={`${orders.length} orders · create manual orders, edit items and advance status`}
+        action={
+          <div className="flex gap-2">
+            <button onClick={() => setCreateOpen(true)} className="btn btn-red !py-2.5"><Plus size={14} /> New order</button>
+          </div>
+        }
+      />
 
       <div className="flex flex-wrap gap-3">
         <div className="relative flex-1 min-w-52">
@@ -59,7 +162,10 @@ export default function AdminOrders() {
           )}
           {list.map((o) => (
             <tr key={o.id} className="cursor-pointer border-b border-line/50 hover:bg-panel/50" onClick={() => setView(o)}>
-              <TD><span className="num-font text-white">{o.id}</span></TD>
+              <TD>
+                <span className="num-font text-white">{o.id}</span>
+                {o.manual && <span className="chip ml-2 bg-white/10 text-[9px] text-neutral-400">manual</span>}
+              </TD>
               <TD>
                 <div className="font-medium text-white">{o.address.name}</div>
                 <div className="text-xs text-neutral-500">{o.email}</div>
@@ -85,13 +191,22 @@ export default function AdminOrders() {
               <span className="num-font text-2xl text-zred">{view.id}</span>
               <span className="chip" style={{ background: (COLOR[view.status] ?? '#666') + '22', color: COLOR[view.status] }}>{view.status}</span>
             </div>
-            <select
-              value={view.status}
-              onChange={(e) => update(view, e.target.value as OrderStatus)}
-              className="field !w-auto !py-2"
-            >
-              {STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
+            <div className="flex items-center gap-2">
+              {/* § Phase 3 — status flow select offers only valid transitions */}
+              {nextStatuses(view.status).length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => { if (e.target.value) update(view, e.target.value as OrderStatus) }}
+                  className="field !w-auto !py-2"
+                  aria-label="Advance status"
+                >
+                  <option value="">Advance status…</option>
+                  {nextStatuses(view.status).map((s) => <option key={s}>{s}</option>)}
+                </select>
+              )}
+              <button onClick={() => openEditor(view)} className="btn btn-dark !py-2"><Pencil size={13} /> Edit order</button>
+              <a href={`/invoice/${view.id}`} className="btn btn-dark !py-2" target="_blank" rel="noreferrer"><FileText size={13} /> Invoice</a>
+            </div>
           </div>
 
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -101,7 +216,8 @@ export default function AdminOrders() {
             </div>
             <div className="card p-4 text-sm text-neutral-300">
               <span className="font-cond text-xs font-semibold uppercase tracking-widest text-neutral-500">Summary</span>
-              <p className="mt-2">{view.email}<br />{view.payment}<br />{formatDateTime(view.createdAt)}</p>
+              <p className="mt-2">{view.email}<br />{view.payment}{view.zone ? ` · ${view.zone}` : ''}<br />{formatDateTime(view.createdAt)}</p>
+              {view.notes && <p className="mt-2 border-t border-line pt-2 text-xs text-neutral-400">Note: {view.notes}</p>}
             </div>
           </div>
 
@@ -142,6 +258,219 @@ export default function AdminOrders() {
           </div>
         </Drawer>
       )}
+
+      {/* manual order creator */}
+      {createOpen && (
+        <Modal open onClose={() => setCreateOpen(false)} title="Create manual order" wide>
+          <div className="grid gap-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Customer" hint="registered customers fill the email automatically">
+                <select
+                  value={draft.userId}
+                  onChange={(e) => {
+                    const u = users.find((x) => x.id === e.target.value)
+                    setDraft((d) => ({
+                      ...d,
+                      userId: e.target.value,
+                      email: u?.email ?? d.email,
+                      address: u ? {
+                        name: u.name, phone: u.phone,
+                        line1: u.addresses.find((a) => a.isDefault)?.line1 ?? '', area: u.addresses.find((a) => a.isDefault)?.area ?? '',
+                        city: u.addresses.find((a) => a.isDefault)?.city ?? 'Dhaka', postcode: u.addresses.find((a) => a.isDefault)?.postcode ?? '1212',
+                      } : d.address,
+                    }))
+                  }}
+                  className="field"
+                >
+                  <option value="">Guest / walk-in</option>
+                  {users.filter((u) => u.role !== 'admin').map((u) => <option key={u.id} value={u.id}>{u.name} ({u.email})</option>)}
+                </select>
+              </Field>
+              <Field label="Email" required>
+                <input value={draft.email} onChange={(e) => setDraft((d) => ({ ...d, email: e.target.value }))} className="field" placeholder="customer@example.com" />
+              </Field>
+              <Field label="Name"><input value={draft.address.name} onChange={(e) => setDraft((d) => ({ ...d, address: { ...d.address, name: e.target.value } }))} className="field" /></Field>
+              <Field label="Phone"><input value={draft.address.phone} onChange={(e) => setDraft((d) => ({ ...d, address: { ...d.address, phone: e.target.value } }))} className="field" /></Field>
+              <Field label="Street"><input value={draft.address.line1} onChange={(e) => setDraft((d) => ({ ...d, address: { ...d.address, line1: e.target.value } }))} className="field" /></Field>
+              <Field label="Area"><input value={draft.address.area} onChange={(e) => setDraft((d) => ({ ...d, address: { ...d.address, area: e.target.value } }))} className="field" /></Field>
+            </div>
+
+            <Field label="Add product" hint="sizes, versions and quantity can be adjusted in the list below">
+              <select value="" onChange={(e) => { if (e.target.value) { addDraftItem(e.target.value); setDraft((d) => ({ ...d })) } }} className="field">
+                <option value="">Choose a product…</option>
+                {products.map((p) => <option key={p.id} value={p.id}>{p.name} — {bdt(p.basePrice)}</option>)}
+              </select>
+            </Field>
+
+            {draft.items.length === 0 ? (
+              <div className="card p-0"><EmptyState icon={ShoppingBag} compact title="No items yet" desc="Add the products the customer ordered." /></div>
+            ) : (
+              <TableWrap>
+                <thead>
+                  <tr className="border-b border-line"><TH>Item</TH><TH>Size</TH><TH>Version</TH><TH>Qty</TH><TH>Unit</TH><TH>Total</TH><TH></TH></tr>
+                </thead>
+                <tbody>
+                  {draft.items.map((i, idx) => (
+                    <tr key={idx} className="border-b border-line/50">
+                      <TD className="font-cond text-xs font-semibold uppercase tracking-wide text-white">{i.name}</TD>
+                      <TD>
+                        <select
+                          value={i.size}
+                          onChange={(e) => {
+                            const size = e.target.value as Size
+                            setDraft((d) => ({ ...d, items: d.items.map((x, j) => {
+                              if (j !== idx) return x
+                              const p = products.find((pp) => pp.id === x.productId)
+                              const unit = p?.isJersey ? p.basePrice + (size === 'XXL' ? settings.surchargeXXL : size === 'XXXL' ? settings.surchargeXXXL : 0) : (p?.basePrice ?? x.unit)
+                              return { ...x, size, unit }
+                            }) }))
+                          }}
+                          className="field !w-20 !py-1.5 text-xs"
+                        >
+                          {(products.find((p) => p.id === i.productId)?.sizes ?? ['OS'] as Size[]).map((s) => <option key={s}>{s}</option>)}
+                        </select>
+                      </TD>
+                      <TD>
+                        <select
+                          value={i.version}
+                          onChange={(e) => setDraft((d) => ({ ...d, items: d.items.map((x, j) => {
+                            if (j !== idx) return x
+                            const version = e.target.value as Version
+                            const p = products.find((pp) => pp.id === x.productId)
+                            const unit = p?.isJersey ? p.basePrice + (x.size === 'XXL' ? settings.surchargeXXL : x.size === 'XXXL' ? settings.surchargeXXXL : 0) + (version === 'player' ? settings.playerUpcharge : 0) : (p?.basePrice ?? x.unit)
+                            return { ...x, version, unit }
+                          }) }))}
+                          className="field !w-24 !py-1.5 text-xs"
+                        >
+                          <option value="fan">Fan</option>
+                          <option value="player">Player</option>
+                        </select>
+                      </TD>
+                      <TD>
+                        <input
+                          type="number" min={1} value={i.qty}
+                          onChange={(e) => setDraft((d) => ({ ...d, items: d.items.map((x, j) => (j === idx ? { ...x, qty: Math.max(1, Number(e.target.value) || 1) } : x)) }))}
+                          className="field !w-16 !py-1.5 text-center num-font text-xs"
+                        />
+                      </TD>
+                      <TD className="num-font text-xs">{bdt(i.unit)}</TD>
+                      <TD className="num-font">{bdt(i.unit * i.qty)}</TD>
+                      <TD className="text-right"><button onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== idx) }))} className="text-neutral-500 hover:text-zred" aria-label="Remove item"><Trash2 size={14} /></button></TD>
+                    </tr>
+                  ))}
+                </tbody>
+              </TableWrap>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Payment method">
+                <select value={draft.payment} onChange={(e) => setDraft((d) => ({ ...d, payment: e.target.value }))} className="field">
+                  <option>Cash on Delivery</option>
+                  <option>bKash</option>
+                  <option>Nagad</option>
+                  <option>Card (Demo)</option>
+                </select>
+              </Field>
+              <Field label="Shipping zone">
+                <select value={draft.zone} onChange={(e) => setDraft((d) => ({ ...d, zone: e.target.value }))} className="field">
+                  <option>Inside Dhaka</option>
+                  <option>Outside Dhaka</option>
+                </select>
+              </Field>
+              <div className="card flex flex-col justify-center p-4 text-sm">
+                <div className="flex justify-between"><span className="text-neutral-400">Subtotal</span><span className="num-font">{bdt(draftSubtotal)}</span></div>
+                <div className="flex justify-between"><span className="text-neutral-400">Shipping</span><span className="num-font">{draftShipping === 0 ? 'FREE' : bdt(draftShipping)}</span></div>
+                <div className="flex justify-between border-t border-line pt-1.5 font-semibold"><span>Total</span><span className="num-font text-zred">{bdt(draftTotal)}</span></div>
+              </div>
+            </div>
+
+            <div className="flex gap-3">
+              <button onClick={() => setConfirmingCreate(true)} className="btn btn-red">Create order · {bdt(draftTotal)}</button>
+              <button onClick={() => setCreateOpen(false)} className="btn btn-ghost">Cancel</button>
+            </div>
+            <p className="text-xs text-neutral-500">Manual orders start as <b className="text-neutral-300">Confirmed</b> with a timeline note naming the admin who created them.</p>
+          </div>
+        </Modal>
+      )}
+
+      {/* order editor */}
+      {editing && editDraft && (
+        <Modal open onClose={() => { setEditing(null); setEditDraft(null) }} title={`Edit order ${editing.id}`} wide>
+          <div className="grid gap-5">
+            <TableWrap>
+              <thead>
+                <tr className="border-b border-line"><TH>Item</TH><TH>Qty</TH><TH>Unit</TH><TH>Total</TH><TH></TH></tr>
+              </thead>
+              <tbody>
+                {editDraft.items.map((i, idx) => (
+                  <tr key={idx} className="border-b border-line/50">
+                    <TD className="font-cond text-xs font-semibold uppercase tracking-wide text-white">{i.name}<span className="block text-[10px] font-normal text-neutral-500">Size {i.size} · {i.version}</span></TD>
+                    <TD>
+                      <input
+                        type="number" min={1} value={i.qty}
+                        onChange={(e) => setEditDraft((d) => d ? { ...d, items: d.items.map((x, j) => (j === idx ? { ...x, qty: Math.max(1, Number(e.target.value) || 1) } : x)) } : d)}
+                        className="field !w-16 !py-1.5 text-center num-font text-xs"
+                      />
+                    </TD>
+                    <TD className="num-font text-xs">{bdt(i.unit)}</TD>
+                    <TD className="num-font">{bdt(i.unit * i.qty)}</TD>
+                    <TD className="text-right"><button onClick={() => setEditDraft((d) => d ? { ...d, items: d.items.filter((_, j) => j !== idx) } : d)} className="text-neutral-500 hover:text-zred" aria-label="Remove item"><Trash2 size={14} /></button></TD>
+                  </tr>
+                ))}
+              </tbody>
+            </TableWrap>
+
+            <Field label="Add product" hint="appends a new line to the order">
+              <select value="" onChange={(e) => {
+                const p = products.find((x) => x.id === e.target.value)
+                if (!p || !editDraft) return
+                const size: Size = p.isJersey ? (p.sizes[0] ?? 'M') : 'OS'
+                const unit = p.isJersey ? p.basePrice : p.basePrice
+                setEditDraft({ ...editDraft, items: [...editDraft.items, { productId: p.id, name: p.name, team: p.team, size, version: 'fan', qty: 1, unit }] })
+              }} className="field">
+                <option value="">Choose a product…</option>
+                {products.map((p) => <option key={p.id} value={p.id}>{p.name} — {bdt(p.basePrice)}</option>)}
+              </select>
+            </Field>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Street"><input value={editDraft.address.line1} onChange={(e) => setEditDraft({ ...editDraft, address: { ...editDraft.address, line1: e.target.value } })} className="field" /></Field>
+              <Field label="Area"><input value={editDraft.address.area} onChange={(e) => setEditDraft({ ...editDraft, address: { ...editDraft.address, area: e.target.value } })} className="field" /></Field>
+              <Field label="Payment">
+                <select value={editDraft.payment} onChange={(e) => setEditDraft({ ...editDraft, payment: e.target.value })} className="field">
+                  <option>Cash on Delivery</option>
+                  <option>bKash</option>
+                  <option>Nagad</option>
+                  <option>Card (Demo)</option>
+                </select>
+              </Field>
+              <Field label="Editor note" hint="written into the order timeline">
+                <input value={editDraft.note} onChange={(e) => setEditDraft({ ...editDraft, note: e.target.value })} className="field" placeholder="Customer called — size swap" />
+              </Field>
+            </div>
+
+            <div className="card flex items-center justify-between p-4 text-sm">
+              <span className="text-neutral-400">New subtotal <b className="ml-1 num-font text-white">{bdt(editSubtotal)}</b> <span className="text-xs">(was {bdt(editing.subtotal)})</span></span>
+              <span className="num-font text-lg text-zred">total {bdt(Math.max(0, editSubtotal - editing.discount) + editing.shipping)}</span>
+            </div>
+
+            <div className="flex gap-3">
+              <button onClick={saveEdit} className="btn btn-red">Save changes</button>
+              <button onClick={() => { setEditing(null); setEditDraft(null) }} className="btn btn-ghost">Cancel</button>
+            </div>
+            <p className="text-xs text-neutral-500">Edits append a timeline entry — the original placement is never erased (audit trail).</p>
+          </div>
+        </Modal>
+      )}
+
+      <ConfirmDialog
+        open={confirmingCreate}
+        onClose={() => setConfirmingCreate(false)}
+        onConfirm={createOrder}
+        title="Create this order?"
+        message={`A ${bdt(draftTotal)} order for ${draft.email || 'the customer'} will be created as Confirmed and stock will be decremented.`}
+        confirmLabel="Create order"
+      />
     </div>
   )
 }

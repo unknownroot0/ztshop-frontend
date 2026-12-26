@@ -1,8 +1,9 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Link } from '../lib/router'
 import { ArrowRight, MapPin, Phone, Mail } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { CATEGORIES } from '../lib/data'
+import { cx } from '../lib/utils'
 
 const SOCIALS = [
   { label: 'Facebook', d: 'M14 7h3V3h-3c-2.8 0-5 2.2-5 5v3H6v4h3v9h4v-9h3.2l.8-4H13V8c0-.6.4-1 1-1z' },
@@ -12,6 +13,44 @@ const SOCIALS = [
 ]
 
 const CLUB_LINKS = ['FC Barcelona', 'Real Madrid', 'Manchester United', 'Liverpool FC', 'Arsenal FC', 'Chelsea FC', 'Paris Saint-Germain', 'Bayern Munich']
+
+/* Rotating motto collection (Phase 3) — fades through the active admin-managed mottos. */
+function MottoBand() {
+  const { mottos } = useStore()
+  const active = mottos.filter((m) => m.active)
+  const [idx, setIdx] = useState(0)
+  const [visible, setVisible] = useState(true)
+
+  useEffect(() => {
+    if (active.length <= 1) return
+    const t = setInterval(() => {
+      setVisible(false)
+      setTimeout(() => { setIdx((i) => (i + 1) % active.length); setVisible(true) }, 350)
+    }, 4200)
+    return () => clearInterval(t)
+  }, [active.length])
+
+  if (!active.length) return null
+  return (
+    <div className="border-b border-line bg-charcoal/60">
+      <div className="mx-auto max-w-7xl px-4 py-3 text-center md:px-6">
+        <p
+          className={cx('font-cond text-[13px] font-semibold uppercase tracking-[0.3em] text-neutral-400 transition-opacity duration-300', visible ? 'opacity-100' : 'opacity-0')}
+          key={active[idx % active.length]?.id}
+        >
+          <span className="mr-2 text-zred">“</span>{active[idx % active.length]?.text}<span className="ml-2 text-zred">”</span>
+        </p>
+        {active.length > 1 && (
+          <div className="mt-1.5 flex items-center justify-center gap-1.5">
+            {active.map((m, i) => (
+              <span key={m.id} className={cx('h-1 rounded-full transition-all', i === idx % active.length ? 'w-4 bg-zred' : 'w-1 bg-line')} />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
 export default function Footer() {
   const { subscribeNewsletter, toast } = useStore()
@@ -27,6 +66,7 @@ export default function Footer() {
 
   return (
     <footer className="border-t border-line bg-charcoal">
+      <MottoBand />
       {/* newsletter band */}
       <div className="border-b border-line bg-panel">
         <div className="mx-auto flex max-w-7xl flex-col items-start gap-6 px-4 py-10 md:flex-row md:items-center md:justify-between md:px-6">

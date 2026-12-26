@@ -1,12 +1,12 @@
 import {  useMemo, useState  } from 'react'
-import { Search, Trash2, User, Users } from 'lucide-react'
+import { Search, Trash2, User, Users, Gauge, Package, FileText } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { bdt, formatDate } from '../../lib/utils'
 import { PageHead, TH, TD, TableWrap, Drawer, EmptyState, EmptyRow } from './ui'
 import type { User as U, CustomerGroup } from '../../lib/types'
 
 export default function AdminCustomers() {
-  const { users, orders, toast, updateUser } = useStore()
+  const { users, orders, toast, updateUser, customerLimits } = useStore()
   const [q, setQ] = useState('')
   const [view, setView] = useState<U | null>(null)
 
@@ -17,7 +17,7 @@ export default function AdminCustomers() {
 
   const stats = (u: U) => {
     const os = orders.filter((o) => o.userId === u.id && o.status !== 'Cancelled')
-    return { count: os.length, spent: os.reduce((s, o) => s + o.total, 0) }
+    return { count: os.length, spent: os.reduce((s, o) => s + o.total, 0), history: orders.filter((o) => o.userId === u.id) }
   }
 
   return (
@@ -109,6 +109,42 @@ export default function AdminCustomers() {
                 <p className="mt-2">{a.line1}, {a.area}, {a.city} {a.postcode}</p>
               </div>
             ))}
+          </div>
+          {/* Phase 3 — purchase history + per-customer limit override summary */}
+          <div className="mt-5 border-t border-line pt-4">
+            <span className="font-cond text-xs font-semibold uppercase tracking-widest text-neutral-500">Purchase history</span>
+            {stats(view).history.length === 0 && <p className="mt-2 text-sm text-neutral-500">No orders yet.</p>}
+            <div className="mt-2 divide-y divide-line/60">
+              {stats(view).history.map((o) => (
+                <div key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span className="inline-flex items-center gap-2">
+                    <Package size={13} className="text-zred" />
+                    <b className="num-font text-white">{o.id}</b>
+                    <span className="text-xs text-neutral-500">{formatDate(o.createdAt)} · {o.items.reduce((s, i) => s + i.qty, 0)} pcs · {o.status}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-3">
+                    <span className="num-font">{bdt(o.total)}</span>
+                    <a href={`/invoice/${o.id}`} target="_blank" rel="noreferrer" className="text-neutral-500 hover:text-zred" aria-label={`Invoice ${o.id}`}><FileText size={14} /></a>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mt-4 border border-dashed border-zred/40 bg-zred/5 p-3 text-xs text-neutral-400">
+            <span className="inline-flex items-center gap-1.5 text-zred"><Gauge size={13} /> Purchase limits</span>
+            <p className="mt-1.5">
+              Segment <b className="text-neutral-200">{view.group ?? 'retail'}</b> caps apply. Personal override:{' '}
+              {(() => {
+                const o = customerLimits[view.id]
+                if (!o) return 'none — group & global rules'
+                return (
+                  <b className={o.enabled ? 'text-emerald-400' : 'text-neutral-500'}>
+                    {o.enabled ? 'active' : 'paused'} — max {o.maxTotalUnits ?? '∞'} units / ৳{o.maxCartValue === null ? '∞' : o.maxCartValue.toLocaleString('en-IN')}
+                  </b>
+                )
+              })()}
+            </p>
+            <p className="mt-1 text-neutral-500">Edit overrides in Cart &amp; Purchase Limits → Customer-Specific Limits.</p>
           </div>
           <div className="mt-5 flex justify-between">
             <span className="flex items-center gap-2 text-xs text-neutral-500"><User size={13} /> Joined {formatDate(view.createdAt)}</span>

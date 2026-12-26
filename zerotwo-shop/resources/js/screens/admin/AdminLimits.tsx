@@ -353,7 +353,7 @@ export default function AdminLimits() {
           <li>· All configuration is demo data stored in this browser only.</li>
         </ul>
         <p className="mt-4 border border-dashed border-line bg-panel/40 p-3 text-xs text-neutral-500">
-          Storefront enforcement (cart caps, quantity validation and checkout blocking) is implemented in Phase 3 — this page is the configuration surface (§25.5).
+          Storefront enforcement (cart caps, quantity validation and checkout blocking) is live — see the warning banner in the cart and the checkout gate (§25.4).
         </p>
       </div>
 

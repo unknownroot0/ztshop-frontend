@@ -1,14 +1,15 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type {
-  Product, User, CartItem, Order, Coupon, Settings, Review, Banner, LogEntry, Address, Category, AdminRole, AdminSection,
-  ProductLimit, CustomerLimitOverride, PurchaseLimitsConfig,
+  Product, User, CartItem, Order, OrderItem, Coupon, Settings, Review, Banner, LogEntry, Address, Category, AdminRole, AdminSection,
+  ProductLimit, CustomerLimitOverride, PurchaseLimitsConfig, NavLinkT, Motto, HomeSection, ShipZone,
 } from './types'
 import {
   PRODUCTS, SEED_REVIEWS, SEED_COUPONS, SEED_SETTINGS, SEED_BANNERS, SEED_USERS, SEED_ORDERS, SEED_LOGS, ROLE_PERMISSIONS,
-  SEED_LIMITS, SEED_PRODUCT_LIMITS,
+  SEED_LIMITS, SEED_PRODUCT_LIMITS, SEED_NAV_LINKS, SEED_MOTTOS, SEED_HOME_SECTIONS, SEED_SHIP_ZONES,
 } from './data'
 import { uid, nextOrderId, lineTotal } from './utils'
+import { maxAddableForProduct, type AddResult } from './cartRules'
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -47,8 +48,8 @@ interface Store {
   resetLimits: () => void
   // cart
   cart: CartItem[]
-  addToCart: (item: CartItem) => void
-  updateCartQty: (idx: number, qty: number) => void
+  addToCart: (item: CartItem) => AddResult
+  updateCartQty: (idx: number, qty: number) => { ok: boolean; message?: string; max?: number | null }
   removeCartItem: (idx: number) => void
   clearCart: () => void
   cartCount: number
@@ -78,6 +79,7 @@ interface Store {
   orders: Order[]
   placeOrder: (o: Omit<Order, 'id' | 'timeline' | 'createdAt'>) => Order
   setOrderStatus: (id: string, status: Order['status'], note?: string) => void
+  editOrder: (id: string, patch: { items?: OrderItem[]; subtotal?: number; total?: number; shipping?: number; discount?: number; address?: Order['address']; payment?: string }, note: string) => void
   // coupons
   coupons: Coupon[]
   saveCoupon: (c: Coupon) => void
@@ -99,6 +101,20 @@ interface Store {
   banners: Banner[]
   saveBanner: (b: Banner) => void
   deleteBanner: (id: string) => void
+  // dynamic storefront content (Phase 3)
+  navLinks: NavLinkT[]
+  saveNavLink: (l: NavLinkT) => void
+  deleteNavLink: (id: string) => void
+  moveNavLink: (id: string, dir: -1 | 1) => void
+  mottos: Motto[]
+  saveMotto: (m: Motto) => void
+  deleteMotto: (id: string) => void
+  homeSections: HomeSection[]
+  saveHomeSection: (s: HomeSection) => void
+  moveHomeSection: (id: string, dir: -1 | 1) => void
+  shipZones: ShipZone[]
+  saveShipZone: (z: ShipZone) => void
+  deleteShipZone: (id: string) => void
   // logs
   logs: LogEntry[]
   addLog: (action: string, detail: string) => void
@@ -122,6 +138,7 @@ const LS = {
   reviews: 'zt_reviews', newsletter: 'zt_newsletter', banners: 'zt_banners', logs: 'zt_logs',
   adminUnlocked: 'zt_admin_unlocked', reviewsHidden: 'zt_reviews_hidden', recent: 'zt_recent',
   limits: 'zt_limits', productLimits: 'zt_plimits', customerLimits: 'zt_climits',
+  navLinks: 'zt_nav', mottos: 'zt_mottos', homeSections: 'zt_home_sections', shipZones: 'zt_ship_zones',
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -132,7 +149,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       Object.values(saved).filter((s) => !PRODUCTS.some((p) => p.id === s.id)).map((s) => ({ ...s })),
     )
   })
-  const [settings, setSettings] = useState<Settings>(() => ({ ...SEED_SETTINGS, ...load(LS.settings, {}) }))
+  const [settings, setSettings] = useState<Settings>(() => {
+    const saved = load<Partial<Settings> | null>(LS.settings, null)
+    const merged = { ...SEED_SETTINGS, ...(saved ?? {}) }
+    // deep-merge nested demo defaults added in later phases
+    merged.paymentNotes = { ...SEED_SETTINGS.paymentNotes, ...(saved?.paymentNotes ?? {}) }
+    return merged
+  })
   const [limits, setLimits] = useState<PurchaseLimitsConfig>(() => {
     const saved = load<Partial<PurchaseLimitsConfig> | null>(LS.limits, null)
     if (!saved) return SEED_LIMITS
@@ -155,6 +178,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       { id: 'n3', email: 'ultras@example.com', ts: '2025-12-05' },
     ]))
   const [banners, setBanners] = useState<Banner[]>(() => load(LS.banners, SEED_BANNERS))
+  const [navLinks, setNavLinks] = useState<NavLinkT[]>(() => load(LS.navLinks, SEED_NAV_LINKS))
+  const [mottos, setMottos] = useState<Motto[]>(() => load(LS.mottos, SEED_MOTTOS))
+  const [homeSections, setHomeSections] = useState<HomeSection[]>(() => load(LS.homeSections, SEED_HOME_SECTIONS))
+  const [shipZones, setShipZones] = useState<ShipZone[]>(() => load(LS.shipZones, SEED_SHIP_ZONES))
   const [logs, setLogs] = useState<LogEntry[]>(() => load(LS.logs, SEED_LOGS))
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => load(LS.adminUnlocked, false))
   const [recent, setRecent] = useState<string[]>(() => load(LS.recent, []))
@@ -172,6 +199,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => save(LS.reviewsHidden, reviewsHidden), [reviewsHidden])
   useEffect(() => save(LS.newsletter, newsletter), [newsletter])
   useEffect(() => save(LS.banners, banners), [banners])
+  useEffect(() => save(LS.navLinks, navLinks), [navLinks])
+  useEffect(() => save(LS.mottos, mottos), [mottos])
+  useEffect(() => save(LS.homeSections, homeSections), [homeSections])
+  useEffect(() => save(LS.shipZones, shipZones), [shipZones])
+
+  // §25.4 — restrictions update immediately when an admin changes settings in
+  // another tab: re-read the limit keys from localStorage on `storage` events.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === LS.limits && e.newValue) {
+        try { setLimits((prev) => ({ ...prev, ...JSON.parse(e.newValue!) })) } catch { /* ignore */ }
+      }
+      if (e.key === LS.productLimits && e.newValue) {
+        try { setProductLimits(JSON.parse(e.newValue!)) } catch { /* ignore */ }
+      }
+      if (e.key === LS.customerLimits && e.newValue) {
+        try { setCustomerLimits(JSON.parse(e.newValue!)) } catch { /* ignore */ }
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
   useEffect(() => save(LS.logs, logs), [logs])
   useEffect(() => save(LS.settings, settings), [settings])
   useEffect(() => save(LS.limits, limits), [limits])
@@ -245,21 +294,67 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }
 
   // ---------- cart ----------
-  const addToCart = (item: CartItem) => {
+  const cartCtx = () => ({ limits, productLimits, customerLimits, products, settings, session, orders, cart })
+
+  const addToCart = (item: CartItem): AddResult => {
+    const p = products.find((x) => x.id === item.productId)
+    if (!p) return { ok: false, added: 0, maxAddable: 0, message: 'Product not available.' }
+    const max = maxAddableForProduct(p, cartCtx())
+    let qty = item.qty
+    if (max !== null && qty > max) qty = Math.max(0, max)
+    if (qty === 0) {
+      const pl = productLimits[item.productId]
+      const purchasedBought = !session ? 0 : orders
+        .filter((o) => o.userId === session.id && o.status !== 'Cancelled')
+        .flatMap((o) => o.items).filter((i) => i.productId === item.productId)
+        .reduce((s, i) => s + i.qty, 0)
+      const message = pl && pl.enabled && !pl.allowMultiple && purchasedBought > 0
+        ? `${p.name} is limited to one purchase per customer — you already ordered it.`
+        : p.stock <= 0
+          ? `${p.name} is out of stock.`
+          : `Maximum ${max === 0 ? (pl?.maxPerOrder ?? 0) : max} units allowed for ${p.name}. You have already added ${cart.filter((c) => c.productId === item.productId).reduce((s, c) => s + c.qty, 0)}.`
+      return { ok: false, added: 0, maxAddable: max, message }
+    }
     setCart((prev) => {
       const i = prev.findIndex(
         (c) => c.productId === item.productId && c.size === item.size && c.version === item.version
           && c.customName === item.customName && c.customNumber === item.customNumber)
       if (i >= 0) {
         const copy = [...prev]
-        copy[i] = { ...copy[i], qty: copy[i].qty + item.qty }
+        copy[i] = { ...copy[i], qty: copy[i].qty + qty }
         return copy
       }
-      return [...prev, item]
+      return [...prev, { ...item, qty }]
     })
+    const message = max !== null && qty < item.qty
+      ? `Only ${max} more unit(s) allowed for this product — added ${qty} of the requested ${item.qty}.`
+      : undefined
+    return { ok: true, added: qty, maxAddable: max, message }
   }
-  const updateCartQty = (idx: number, qty: number) =>
-    setCart((prev) => prev.map((c, i) => (i === idx ? { ...c, qty: Math.max(1, Math.min(10, qty)) } : c)))
+
+  const updateCartQty = (idx: number, qty: number) => {
+    const item = cart[idx]
+    if (!item) return { ok: false }
+    const p = products.find((x) => x.id === item.productId)
+    if (!p) return { ok: false }
+    const max = maxAddableForProduct(p, cartCtx())
+    const capped = max !== null ? Math.min(qty, Math.max(0, max)) : qty
+    const safe = Math.max(0, Math.min(capped, qty))
+    if (safe === item.qty) {
+      return { ok: false, message: qty > item.qty && max !== null && max <= item.qty
+        ? `Maximum ${item.qty} units allowed for this product. You have already added ${item.qty}.`
+        : undefined, max }
+    }
+    if (safe === 0) {
+      setCart((prev) => prev.filter((_, i) => i !== idx))
+      return { ok: true, max, message: 'Item removed — the product limit allows no units.' }
+    }
+    setCart((prev) => prev.map((c, i) => (i === idx ? { ...c, qty: safe } : c)))
+    const message = qty > safe && max !== null
+      ? `Maximum ${max} units allowed for this product — quantity adjusted to ${safe}.`
+      : undefined
+    return { ok: true, max, message }
+  }
   const removeCartItem = (idx: number) => setCart((prev) => prev.filter((_, i) => i !== idx))
   const clearCart = () => setCart([])
 
@@ -322,8 +417,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ...o,
       id: nextOrderId(),
       createdAt: now,
+      invoiceNo: undefined,
       timeline: [{ status: 'Placed', ts: now }],
     }
+    order.invoiceNo = 'ZT-INV-' + order.id.replace(/\D/g, '')
+    if (o.notes) order.notes = o.notes
     setOrders((prev) => [order, ...prev])
     // decrement stock (demo)
     const decremented = products.map((p) => {
@@ -336,6 +434,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setOrderStatus = (id: string, status: Order['status'], note?: string) =>
     setOrders((prev) => prev.map((o) => (o.id === id
       ? { ...o, status, timeline: [...o.timeline, { status, ts: new Date().toISOString(), note }] } : o)))
+  const editOrder: Store['editOrder'] = (id, patch, note) =>
+    setOrders((prev) => prev.map((o) => (o.id === id
+      ? { ...o, ...patch, timeline: [...o.timeline, { status: o.status, ts: new Date().toISOString(), note }] } : o)))
 
   // ---------- coupons ----------
   const saveCoupon = (c: Coupon) =>
@@ -374,6 +475,37 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setBanners((prev) => (prev.some((x) => x.id === b.id) ? prev.map((x) => (x.id === b.id ? b : x)) : [...prev, b]))
   const deleteBanner = (id: string) => setBanners((prev) => prev.filter((x) => x.id !== id))
 
+  // ---------- dynamic storefront content (Phase 3) ----------
+  const saveNavLink = (l: NavLinkT) =>
+    setNavLinks((prev) => (prev.some((x) => x.id === l.id) ? prev.map((x) => (x.id === l.id ? l : x)) : [...prev, l]))
+  const deleteNavLink = (id: string) => setNavLinks((prev) => prev.filter((x) => x.id !== id))
+  const moveNavLink = (id: string, dir: -1 | 1) =>
+    setNavLinks((prev) => {
+      const i = prev.findIndex((x) => x.id === id)
+      const j = i + dir
+      if (i < 0 || j < 0 || j >= prev.length) return prev
+      const copy = [...prev]
+      ;[copy[i], copy[j]] = [copy[j], copy[i]]
+      return copy
+    })
+  const saveMotto = (m: Motto) =>
+    setMottos((prev) => (prev.some((x) => x.id === m.id) ? prev.map((x) => (x.id === m.id ? m : x)) : [...prev, m]))
+  const deleteMotto = (id: string) => setMottos((prev) => prev.filter((x) => x.id !== id))
+  const saveHomeSection = (s: HomeSection) =>
+    setHomeSections((prev) => prev.map((x) => (x.id === s.id ? s : x)))
+  const moveHomeSection = (id: string, dir: -1 | 1) =>
+    setHomeSections((prev) => {
+      const i = prev.findIndex((x) => x.id === id)
+      const j = i + dir
+      if (i < 0 || j < 0 || j >= prev.length) return prev
+      const copy = [...prev]
+      ;[copy[i], copy[j]] = [copy[j], copy[i]]
+      return copy
+    })
+  const saveShipZone = (z: ShipZone) =>
+    setShipZones((prev) => (prev.some((x) => x.id === z.id) ? prev.map((x) => (x.id === z.id ? z : x)) : [...prev, z]))
+  const deleteShipZone = (id: string) => setShipZones((prev) => prev.filter((x) => x.id !== id))
+
   // ---------- logs ----------
   const addLog = (action: string, detail: string) =>
     setLogs((prev) => [{ id: uid('l-'), ts: new Date().toISOString(), user: session?.email ?? 'admin@zerotwoshop.com', action, detail }, ...prev].slice(0, 200))
@@ -398,7 +530,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     users, session, login, register, logout, updateProfile, addUser, updateUser, deleteUser,
     addAddress, deleteAddress, setDefaultAddress, changePassword,
     adminRole, canAccess,
-    orders, placeOrder, setOrderStatus,
+    orders, placeOrder, setOrderStatus, editOrder,
     coupons, saveCoupon, deleteCoupon, validateCoupon, applyCouponUse,
     reviews: reviews.filter((r) => !reviewsHidden.includes(r.id)),
     allReviews: reviews,
@@ -406,6 +538,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     addReview, deleteReview, setReviewVisible,
     newsletter, subscribeNewsletter, removeNewsletter,
     banners, saveBanner, deleteBanner,
+    navLinks, saveNavLink, deleteNavLink, moveNavLink,
+    mottos, saveMotto, deleteMotto,
+    homeSections, saveHomeSection, moveHomeSection,
+    shipZones, saveShipZone, deleteShipZone,
     logs, addLog, clearLogs,
     toasts, toast,
     recent, pushRecent,

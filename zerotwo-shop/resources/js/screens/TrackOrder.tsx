@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useSearchParams, Link } from '../lib/router'
-import { PackageSearch, Package, Printer, Truck, Home, CircleCheck, CircleX } from 'lucide-react'
+import { PackageSearch, Package, Printer, Truck, Home, CircleCheck, CircleX, FileText } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt, cx, formatDateTime } from '../lib/utils'
 import type { OrderStatus } from '../lib/types'
@@ -124,7 +124,8 @@ export default function TrackOrder() {
               <span className="text-neutral-400">Deliver to: {result.address.line1}, {result.address.area}, {result.address.city}</span>
               <span className="num-font text-lg text-zred">Total {bdt(result.total)}</span>
             </div>
-            <div className="mt-6 flex gap-3">
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a href={`/invoice/${result.id}`} target="_blank" rel="noreferrer" className="btn btn-red"><FileText size={15} /> View invoice</a>
               <Link to="/shop" className="btn btn-dark">Buy again</Link>
               <Link to="/contact" className="btn btn-ghost">Need help?</Link>
             </div>

@@ -1,4 +1,4 @@
-import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, User, Order, LogEntry, Size, AdminRole, AdminSection, ProductLimit, PurchaseLimitsConfig } from './types'
+import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, User, Order, LogEntry, Size, AdminRole, AdminSection, ProductLimit, PurchaseLimitsConfig, NavLinkT, Motto, HomeSection, ShipZone } from './types'
 
 /* ================= ADMIN RBAC ================= */
 export const SECTION_LABELS: Record<AdminSection, string> = {
@@ -212,6 +212,13 @@ export const SEED_SETTINGS: Settings = {
   supportPhone: '+880 1700-000000',
   supportEmail: 'support@zerotwoshop.com',
   lowStockThreshold: 20,
+  paymentNotes: {
+    cod: 'Pay the courier in cash when your kit arrives. Please keep exact change ready.',
+    bkash: 'Send the total amount to the merchant number, then press “Place demo order”. You will receive a demo confirmation SMS.',
+    nagad: 'Pay via the Nagad app using the merchant number. Demo only — no money moves.',
+    card: 'Demo gateway form — use any test card number, e.g. 4111 1111 1111 1111.',
+  },
+  bkashMerchant: '01700-000000',
 }
 
 /* §25 — seeded cart & purchase limit configuration (demo defaults). */
@@ -245,6 +252,46 @@ export const SEED_BANNERS: Banner[] = [
   { id: 'b3', slot: 'announcement', title: 'CASH ON DELIVERY AVAILABLE NATIONWIDE', active: true },
   { id: 'b4', slot: 'hero', title: 'WEAR THE GAME', subtitle: 'Premium club, national and cricket jerseys — printed your way, delivered across Bangladesh.', active: true },
   { id: 'b5', slot: 'promo', title: 'World Cup Cricket Collection', subtitle: 'Tigers kit + every rival nation. Up to 15% off with code TIGERS200.', image: '/img/cricket.jpg', link: '/shop/cricket', active: true },
+]
+
+/* ---------------- Phase 3 — dynamic navigation, mottos, homepage sections, shipping zones ---------------- */
+
+export const SEED_NAV_LINKS: NavLinkT[] = [
+  { id: 'nav-club', label: 'Clubs', to: '/shop/club', active: true },
+  { id: 'nav-national', label: 'National', to: '/shop/national', active: true },
+  { id: 'nav-cricket', label: 'Cricket', to: '/shop/cricket', active: true },
+  { id: 'nav-retro', label: 'Retro', to: '/shop/retro', active: true },
+  { id: 'nav-accessories', label: 'Sportswear', to: '/shop/accessories', active: true },
+  { id: 'nav-track', label: 'Track Order', to: '/track-order', active: true },
+]
+
+export const SEED_MOTTOS: Motto[] = [
+  { id: 'm1', text: 'Wear the game — your way.', active: true },
+  { id: 'm2', text: 'From Gulshan to Chattogram, every jersey prints free.', active: true },
+  { id: 'm3', text: 'Club nights. World cup days. ZeroTwo always.', active: true },
+  { id: 'm4', text: 'Premium kits, honest prices, delivered in 48 hours.', active: true },
+  { id: 'm5', text: 'Your name. Your number. Your shirt.', active: true },
+]
+
+export const SEED_HOME_SECTIONS: HomeSection[] = [
+  { id: 'hero', label: 'Hero banner', active: true },
+  { id: 'clubs', label: 'Shop by clubs', active: true },
+  { id: 'featured', label: 'Featured drop', active: true },
+  { id: 'national', label: 'National teams', active: true },
+  { id: 'cricket', label: 'Cricket campaign', active: true },
+  { id: 'retro', label: 'Retro collection', active: true },
+  { id: 'customization', label: 'Customization', active: true },
+  { id: 'promo', label: 'Promo banners', active: true },
+  { id: 'testimonials', label: 'Testimonials', active: true },
+]
+
+export const SEED_SHIP_ZONES: ShipZone[] = [
+  { id: 'z1', zone: 'Inside Dhaka', areas: 'All 49 thanas, Narayanganj, Gazipur, Savar', fee: 80, time: '1–2 days', courier: 'Pathao / ZT Fleet', active: true },
+  { id: 'z2', zone: 'Dhaka Division', areas: 'Tangail, Munshiganj, Narsingdi, Manikganj', fee: 110, time: '2 days', courier: 'Steadfast', active: true },
+  { id: 'z3', zone: 'Chattogram Division', areas: 'Ctg City, Cox\u2019s Bazar, Cumilla, Noakhali', fee: 130, time: '2–3 days', courier: 'Steadfast', active: true },
+  { id: 'z4', zone: 'Khulna / Barishal', areas: 'Khulna City, Jashore, Barishal, Patuakhali', fee: 130, time: '3 days', courier: 'Steadfast', active: true },
+  { id: 'z5', zone: 'Rajshahi / Rangpur', areas: 'Rajshahi City, Bogura, Rangpur, Dinajpur', fee: 130, time: '3 days', courier: 'Steadfast', active: true },
+  { id: 'z6', zone: 'Sylhet Division', areas: 'Sylhet City, Moulvibazar, Habiganj', fee: 130, time: '2–3 days', courier: 'Steadfast', active: true },
 ]
 
 const today = new Date()

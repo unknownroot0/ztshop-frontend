@@ -1,17 +1,23 @@
-import {  useState  } from 'react'
+import {  useMemo, useState  } from 'react'
 import { Link } from '../lib/router'
-import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, Printer, Tag } from 'lucide-react'
+import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, Printer, Tag, ShieldAlert } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt, lineTotal, cx } from '../lib/utils'
+import { validateCart, maxAddableForProduct, type CartContext } from '../lib/cartRules'
 import ProductVisual from '../components/ProductVisual'
 
 export default function Cart() {
   const {
     cart, products, settings, updateCartQty, removeCartItem, clearCart,
     cartSubtotal, coupons, validateCoupon, toast,
+    limits, productLimits, customerLimits, session, orders,
   } = useStore()
   const [code, setCode] = useState('')
   const [applied, setApplied] = useState<{ code: string; kind: string; value: number } | null>(null)
+
+  /* §25.4 — live cart validation (recomputed on every cart/limits change) */
+  const ctx: CartContext = { limits, productLimits, customerLimits, products, settings, session, orders, cart }
+  const validation = useMemo(() => validateCart(ctx), [cart, limits, productLimits, customerLimits, session, orders, products, settings])
 
   const activeCoupons = coupons.filter((c) => c.active)
   const discount = !applied ? 0
@@ -28,6 +34,11 @@ export default function Cart() {
     if (!r.ok) { toast(r.error ?? 'Invalid code', 'warn'); return }
     setApplied({ code: r.coupon!.code, kind: r.coupon!.kind, value: r.coupon!.value })
     toast(`Coupon ${r.coupon!.code} applied`)
+  }
+
+  const changeQty = (idx: number, qty: number) => {
+    const r = updateCartQty(idx, qty)
+    if (r.message) toast(r.message, 'warn')
   }
 
   if (cart.length === 0) {
@@ -49,6 +60,23 @@ export default function Cart() {
       <h1 className="h-display text-4xl md:text-5xl">Shopping <span className="text-zred">Cart</span></h1>
       <p className="mt-2 text-sm text-neutral-400">{cart.reduce((s, c) => s + c.qty, 0)} item(s) · prices include size surcharges and print fees</p>
 
+      {/* §25.4 — validation warnings (rules changed or limits exceeded; items are never auto-deleted) */}
+      {validation.violations.length > 0 && (
+        <div className="mt-6 border border-amber-500/40 bg-amber-500/10 p-4">
+          <div className="flex items-center gap-2 font-cond text-sm font-semibold uppercase tracking-widest text-amber-400">
+            <ShieldAlert size={16} /> Cart restrictions ({validation.violations.length})
+          </div>
+          <ul className="mt-2.5 space-y-1.5 text-sm text-amber-200/90">
+            {validation.violations.map((v, i) => (
+              <li key={i}>· {v.message}</li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-amber-200/60">
+            Checkout is blocked until these are resolved — your items stay in the cart.
+          </p>
+        </div>
+      )}
+
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
         <div>
           {/* free shipping progress */}
@@ -68,8 +96,12 @@ export default function Cart() {
               const p = products.find((x) => x.id === item.productId)
               if (!p) return null
               const lt = lineTotal(p, item.size, item.version, item.qty, item.customName, item.customNumber, settings)
+              const max = maxAddableForProduct(p, ctx)
+              const lineHasMax = max !== null && item.qty >= max
+              const flagged = validation.violations.some((v) => v.productId === p.id)
+              const perLineMax = max !== null ? item.qty + max : null
               return (
-                <div key={`${item.productId}-${item.size}-${item.version}-${idx}`} className="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
+                <div key={`${item.productId}-${item.size}-${item.version}-${idx}`} className={cx('card flex flex-col gap-4 p-4 sm:flex-row sm:items-center', flagged && 'border-amber-500/40')}>
                   <Link to={`/product/${p.slug}`} className="block h-28 w-24 shrink-0 overflow-hidden bg-charcoal">
                     <ProductVisual product={p} name={item.customName} number={item.customNumber} className="h-full w-full" />
                   </Link>
@@ -94,12 +126,27 @@ export default function Cart() {
                       )}
                       {bdt(lt / item.qty)} × {item.qty}
                     </div>
+                    {/* §25.4 — remaining available purchase quantity */}
+                    {max !== null && (
+                      <div className={cx('mt-1.5 text-[11px]', lineHasMax ? 'text-amber-400' : 'text-emerald-400')}>
+                        {max === 0
+                          ? 'No more units allowed for this product'
+                          : lineHasMax
+                            ? `Purchase limit reached (${item.qty}${perLineMax ? ` of ${perLineMax}` : ''})`
+                            : `${max} more unit${max === 1 ? '' : 's'} allowed${perLineMax ? ` · limit ${perLineMax}` : ''}`}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="flex items-stretch border border-line">
-                      <button onClick={() => updateCartQty(idx, item.qty - 1)} className="grid h-9 w-9 place-items-center hover:bg-panel" aria-label="Decrease"><Minus size={14} /></button>
+                      <button onClick={() => changeQty(idx, item.qty - 1)} className="grid h-9 w-9 place-items-center hover:bg-panel" aria-label="Decrease"><Minus size={14} /></button>
                       <span className="grid h-9 w-9 place-items-center num-font">{item.qty}</span>
-                      <button onClick={() => updateCartQty(idx, item.qty + 1)} className="grid h-9 w-9 place-items-center hover:bg-panel" aria-label="Increase"><Plus size={14} /></button>
+                      <button
+                        onClick={() => changeQty(idx, item.qty + 1)}
+                        disabled={lineHasMax}
+                        className={cx('grid h-9 w-9 place-items-center', lineHasMax ? 'cursor-not-allowed text-neutral-600' : 'hover:bg-panel')}
+                        aria-label="Increase"
+                      ><Plus size={14} /></button>
                     </div>
                     <span className="num-font min-w-20 text-right text-lg">{bdt(lt)}</span>
                     <button onClick={() => removeCartItem(idx)} className="text-neutral-500 hover:text-zred" aria-label="Remove"><Trash2 size={17} /></button>
@@ -148,7 +195,12 @@ export default function Cart() {
               <div className="flex justify-between border-t border-line pt-4 text-lg"><dt className="font-cond font-semibold uppercase">Total</dt><dd className="num-font text-2xl text-zred">{bdt(total)}</dd></div>
             </dl>
 
-            <Link to={cx('/checkout') + (applied ? `?coupon=${applied.code}` : '')} className="btn btn-red mt-6 w-full !py-4">Proceed to Checkout <ArrowRight size={16} /></Link>
+            {/* §25.4 — checkout is blocked while any cart restriction is violated */}
+            {validation.ok ? (
+              <Link to={cx('/checkout') + (applied ? `?coupon=${applied.code}` : '')} className="btn btn-red mt-6 w-full !py-4">Proceed to Checkout <ArrowRight size={16} /></Link>
+            ) : (
+              <button disabled className="btn btn-red mt-6 w-full !py-4 cursor-not-allowed opacity-50">Checkout blocked — resolve restrictions above</button>
+            )}
             <p className="mt-3 text-center text-[11px] leading-relaxed text-neutral-500">
               Demonstration checkout — no real payment is processed.
             </p>

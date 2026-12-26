@@ -56,6 +56,11 @@ class PageController extends Controller
         return $this->render('TrackOrder', $request);
     }
 
+    public function invoice(Request $request): \Inertia\Response
+    {
+        return $this->render('Invoice', $request);
+    }
+
     public function about(Request $request): \Inertia\Response
     {
         return $this->render('About', $request);

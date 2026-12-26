@@ -41,7 +41,7 @@ export default function Wishlist() {
             <span className="num-font text-xl">{bdt(p.basePrice)}</span>
             <div className="flex gap-2">
               <button
-                onClick={() => { addToCart({ productId: p.id, size: p.isJersey ? 'M' : 'OS', version: 'fan', qty: 1 }); toast('Added to cart — size M (edit in cart)') }}
+                onClick={() => { const r = addToCart({ productId: p.id, size: p.isJersey ? 'M' : 'OS', version: 'fan', qty: 1 }); if (!r.ok) toast(r.message ?? 'Could not add to cart', 'warn'); else if (r.message) toast(r.message, 'warn'); else toast('Added to cart — size M (edit in cart)') }}
                 className="btn btn-red !px-4 !py-2.5"><ShoppingBag size={15} /> Add M</button>
               <Link to={`/product/${p.slug}`} className="btn btn-ghost !px-4 !py-2.5">Details <ArrowRight size={13} /></Link>
               <button onClick={() => { toggleWishlist(p.id); toast('Removed from wishlist') }} className="btn btn-dark !px-3 !py-2.5" aria-label="Remove">×</button>

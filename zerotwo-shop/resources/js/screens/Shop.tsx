@@ -25,12 +25,20 @@ export default function Shop() {
   const q = sp.get('q') ?? ''
   const team = sp.get('team') ?? ''
   const size = sp.get('size') ?? ''
+  const badge = sp.get('badge') ?? ''
+  const inStock = sp.get('stock') === '1'
+  const onSale = sp.get('sale') === '1'
   const sort = sp.get('sort') ?? 'featured'
   const page = parseInt(sp.get('page') ?? '1', 10)
   const maxPrice = parseInt(sp.get('max') ?? '5500', 10)
 
   const [mobileFilters, setMobileFilters] = useState(false)
   const [localQ, setLocalQ] = useState(q)
+  /* live search-as-you-type (§ Phase 3 search & filtering) */
+  useEffect(() => {
+    const t = setTimeout(() => { if (localQ !== q) setParam('q', localQ || null) }, 350)
+    return () => clearTimeout(t)
+  }, [localQ])
   useEffect(() => setLocalQ(q), [q])
 
   const cat = (category as Category | undefined)
@@ -47,6 +55,9 @@ export default function Shop() {
     if (s) list = list.filter((p) => (p.name + ' ' + p.team + ' ' + p.league + ' ' + p.type + ' ' + p.desc).toLowerCase().includes(s))
     if (team) list = list.filter((p) => p.team === team)
     if (size) list = list.filter((p) => p.isJersey && p.sizes.includes(size as Size))
+    if (badge) list = list.filter((p) => p.badge === badge)
+    if (inStock) list = list.filter((p) => p.stock > 0)
+    if (onSale) list = list.filter((p) => (p.discountPct ?? 0) > 0)
     list = list.filter((p) => p.basePrice <= maxPrice + 1)
     switch (sort) {
       case 'price-asc': list.sort((a, b) => a.basePrice - b.basePrice); break
@@ -57,7 +68,7 @@ export default function Shop() {
       default: list.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0))
     }
     return list
-  }, [products, cat, q, team, size, sort, maxPrice])
+  }, [products, cat, q, team, size, badge, inStock, onSale, sort, maxPrice])
 
   const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE))
   const safePage = Math.min(page, pages)
@@ -75,6 +86,9 @@ export default function Shop() {
     q && { k: 'q', label: `“${q}”` },
     team && { k: 'team', label: team },
     size && { k: 'size', label: `Size ${size}` },
+    badge && { k: 'badge', label: badge },
+    inStock && { k: 'stock', label: 'In stock' },
+    onSale && { k: 'sale', label: 'On sale' },
     maxPrice < 5500 && { k: 'max', label: `≤ ৳${maxPrice.toLocaleString('en-IN')}` },
   ].filter(Boolean) as { k: string; label: string }[]
 
@@ -89,9 +103,39 @@ export default function Shop() {
           value={localQ}
           onChange={(e) => setLocalQ(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && setParam('q', localQ)}
-          placeholder="Search in this collection…"
+          placeholder="Live search — type to filter…"
           className="field mt-3"
         />
+      </div>
+      <div>
+        <h3 className="font-cond text-sm font-semibold uppercase tracking-widest">Badge</h3>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {['NEW', 'BESTSELLER', 'LIMITED', 'HOT'].map((b) => (
+            <button
+              key={b}
+              onClick={() => setParam('badge', b === badge ? null : b)}
+              className={cx('chip border', b === badge ? 'border-zred bg-zred text-white' : 'border-line text-neutral-400 hover:text-white')}
+            >
+              {b}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="space-y-2">
+        <button
+          onClick={() => setParam('stock', inStock ? null : '1')}
+          className={cx('flex w-full items-center gap-3 px-2 py-1.5 text-sm transition-colors', inStock ? 'bg-zred/15 text-zred' : 'text-neutral-400 hover:text-white')}
+        >
+          <span className={cx('grid h-4 w-4 place-items-center border', inStock ? 'border-zred bg-zred text-white' : 'border-line')}>{inStock && '✓'}</span>
+          In stock only
+        </button>
+        <button
+          onClick={() => setParam('sale', onSale ? null : '1')}
+          className={cx('flex w-full items-center gap-3 px-2 py-1.5 text-sm transition-colors', onSale ? 'bg-zred/15 text-zred' : 'text-neutral-400 hover:text-white')}
+        >
+          <span className={cx('grid h-4 w-4 place-items-center border', onSale ? 'border-zred bg-zred text-white' : 'border-line')}>{onSale && '✓'}</span>
+          On sale only
+        </button>
       </div>
       <div>
         <h3 className="font-cond text-sm font-semibold uppercase tracking-widest">Team</h3>
