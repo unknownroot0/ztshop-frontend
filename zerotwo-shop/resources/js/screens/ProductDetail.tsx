@@ -75,6 +75,7 @@ export default function ProductDetail() {
   const qtyCap = selectedLeft !== null ? Math.max(1, selectedLeft) : 10
 
   const addToCartFn = (goCart?: boolean) => {
+    if (product.stock <= 0) { toast(`${product.name} is out of stock`, 'warn'); return }
     if (isJersey && !size) { toast('Please select a size first', 'warn'); return }
     if (size && selectedLeft !== null && selectedLeft <= 0) { toast(`Size ${size} is sold out`, 'warn'); return }
     if (qty > qtyCap) { toast(`Only ${qtyCap} unit(s) available${size ? ` in ${size}` : ''}`, 'warn'); return }
@@ -121,7 +122,7 @@ export default function ProductDetail() {
         <span className="text-neutral-300">{product.name}</span>
       </nav>
 
-      <div className="mt-6 grid gap-10 lg:grid-cols-[1.05fr_1fr] xl:gap-16">
+      <div className="mt-6 grid grid-cols-1 gap-10 lg:grid-cols-[1.05fr_1fr] xl:gap-16">
         {/* ============ GALLERY ============ */}
         <div>
           <div className="card relative overflow-hidden">
@@ -178,11 +179,11 @@ export default function ProductDetail() {
               <span className="font-semibold text-white">{product.rating.toFixed(1)}</span>
               <span className="text-neutral-500">({product.reviews} reviews)</span>
             </span>
-            <span className={cx('inline-flex items-center gap-1.5', (selectedLeft ?? product.stock) > settings.lowStockThreshold ? 'text-emerald-400' : 'text-amber-400')}>
-              <span className={cx('h-2 w-2 rounded-full pulse-dot', (selectedLeft ?? product.stock) > settings.lowStockThreshold ? 'bg-emerald-400' : 'bg-amber-400')} />
+            <span className={cx('inline-flex items-center gap-1.5', (selectedLeft ?? product.stock) > settings.lowStockThreshold ? 'text-emerald-400' : (selectedLeft ?? product.stock) <= 0 ? 'text-zred' : 'text-amber-400')}>
+              <span className={cx('h-2 w-2 rounded-full pulse-dot', (selectedLeft ?? product.stock) > settings.lowStockThreshold ? 'bg-emerald-400' : (selectedLeft ?? product.stock) <= 0 ? 'bg-zred' : 'bg-amber-400')} />
               {selectedLeft !== null
                 ? selectedLeft > settings.lowStockThreshold ? `In stock · ${selectedLeft} pcs in ${size}` : selectedLeft > 0 ? `Low stock · ${selectedLeft} pcs left in ${size}` : `Size ${size} sold out`
-                : product.stock > settings.lowStockThreshold ? `In stock · ${product.stock} pcs` : `Low stock · ${product.stock} pcs left`}
+                : product.stock > settings.lowStockThreshold ? `In stock · ${product.stock} pcs` : product.stock > 0 ? `Low stock · ${product.stock} pcs left` : 'Out of stock'}
             </span>
           </div>
 
@@ -297,7 +298,7 @@ export default function ProductDetail() {
               <button onClick={() => setQty(Math.min(qtyCap, qty + 1))} className="w-11 font-cond text-lg hover:bg-panel">+</button>
             </div>
             <button onClick={() => addToCartFn(false)} className="btn btn-ghost flex-1 !py-4"><Heart size={16} /> Add to Wishlist</button>
-            <button onClick={() => addToCartFn(true)} className="btn btn-red flex-1 !py-4"><ShoppingBag size={16} /> Add to Cart · {bdt(total)}</button>
+            <button onClick={() => addToCartFn(true)} disabled={product.stock <= 0} title={product.stock <= 0 ? 'Out of stock' : undefined} className="btn btn-red flex-1 !py-4 disabled:cursor-not-allowed disabled:opacity-50"><ShoppingBag size={16} /> {product.stock <= 0 ? 'Out of Stock' : <>Add to Cart · {bdt(total)}</>}</button>
           </div>
           <button
             onClick={() => { toggleWishlist(product.id); toast(wished ? 'Removed from wishlist' : 'Saved to wishlist') }}
@@ -381,7 +382,7 @@ export default function ProductDetail() {
 
       {/* ============ REVIEWS ============ */}
       <section className="mt-16 border-t border-line pt-12">
-        <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_380px]">
           <div className="min-w-0">
             <div className="flex items-end justify-between">
               <h2 className="h-display text-3xl md:text-4xl">Customer <span className="text-zred">Reviews</span></h2>

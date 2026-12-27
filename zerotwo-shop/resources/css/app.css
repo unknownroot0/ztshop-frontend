@@ -290,6 +290,10 @@ select.field {
 /* ---- Responsive admin fix (Phase 5) ----
    Grid/flex items in the admin shell may contain wide tables. The cards around
    them already use overflow-x-auto; these rules let the items shrink so the
-   cards scroll internally instead of blowing the mobile layout wide. */
-.admin-main .grid > *, .admin-main .flex > * { min-width: 0; }
-.admin-main table { max-width: none; }
+   cards scroll internally instead of blowing the mobile layout wide.
+   Declared in @layer base so explicit Tailwind min-w-* utilities
+   (e.g. min-w-40 on the quick-action cards) still win the cascade. */
+@layer base {
+  .admin-main .grid > *, .admin-main .flex > * { min-width: 0; }
+  .admin-main table { max-width: none; }
+}

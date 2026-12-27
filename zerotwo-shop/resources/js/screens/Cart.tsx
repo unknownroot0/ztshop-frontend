@@ -77,7 +77,7 @@ export default function Cart() {
         </div>
       )}
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px]">
         <div>
           {/* free shipping progress */}
           <div className="card mb-5 p-4">

@@ -30,7 +30,7 @@ export default function ProductCard({ product, compact }: { product: Product; co
     : product.basePrice + settings.surchargeXXXL
 
   return (
-    <div className="group relative">
+    <div className="group relative min-w-0">
       <Link to={`/product/${product.slug}`} className="block relative overflow-hidden bg-charcoal border border-line transition-colors group-hover:border-white/20">
         <Badge badge={product.badge} />
         <div className={cx('relative flex items-center justify-center overflow-hidden', compact ? 'aspect-[4/3]' : 'aspect-[5/6]')}>

@@ -225,7 +225,7 @@ function Retro() {
   const ref = useReveal<HTMLElement>()
   return (
     <section ref={ref} className="mx-auto max-w-7xl px-4 py-16 md:px-6 md:py-24">
-      <div className="reveal grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+      <div className="reveal grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.2fr]">
         <div className="relative min-w-0 overflow-hidden">
           <img src="/img/retro.jpg" alt="Retro collection" className="h-full min-h-72 w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
@@ -355,7 +355,7 @@ function Testimonials() {
             <button onClick={() => setI((i + 1) % TESTIMONIALS.length)} className="grid h-11 w-11 place-items-center border border-line text-neutral-300 transition-all hover:border-zred hover:bg-zred" aria-label="Next"><ChevronRight size={18} /></button>
           </div>
         </div>
-        <div className="reveal mt-10 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div className="reveal mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[1.4fr_1fr]">
           <div className="card relative p-8 md:p-10">
             <Quote size={44} className="absolute right-8 top-8 text-zred/20" />
             <RatingStars rating={t.rating} size={18} />

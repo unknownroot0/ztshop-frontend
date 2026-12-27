@@ -17,7 +17,7 @@ export default function About() {
       </section>
 
       <section ref={ref} className="mx-auto max-w-7xl px-4 py-16 md:px-6 md:py-20">
-        <div className="reveal grid gap-10 lg:grid-cols-[1.15fr_1fr]">
+        <div className="reveal grid grid-cols-1 gap-10 lg:grid-cols-[1.15fr_1fr]">
           <div className="space-y-5 text-[15px] leading-relaxed text-neutral-300">
             <p>
               ZERO TWO SHOP started in a Dhaka university dorm with one belief: a fan in Mirpur deserves the same quality shirt as a fan in Madrid. We were tired of thin fabric, crooked crests and prints that cracked after two washes — so we built the store we always wanted to buy from.

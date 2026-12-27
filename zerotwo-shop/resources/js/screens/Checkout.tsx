@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from '../lib/router'
 import { CheckCircle2, CreditCard, Truck, ChevronLeft, ShieldAlert, FileText } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { bdt, cx } from '../lib/utils'
+import { bdt, cx, lineTotal } from '../lib/utils'
 import { validateCart, type CartContext } from '../lib/cartRules'
 import ProductVisual from '../components/ProductVisual'
 import type { Order } from '../lib/types'
@@ -78,9 +78,9 @@ export default function Checkout() {
         const p = products.find((x) => x.id === c.productId)!
         return {
           productId: p.id, name: p.name, team: p.team, size: c.size, version: c.version, qty: c.qty,
-          unit: (p.isJersey
-            ? p.basePrice + (c.size === 'XXL' ? settings.surchargeXXL : c.size === 'XXXL' ? settings.surchargeXXXL : 0) + (c.version === 'player' ? settings.playerUpcharge : 0)
-            : p.basePrice),
+          /* Phase 5: unit must match the cart line exactly — size surcharge,
+             version upcharge, product discount AND print fees (lineTotal/qty). */
+          unit: lineTotal(p, c.size, c.version, 1, c.customName, c.customNumber, settings),
           customName: c.customName, customNumber: c.customNumber,
         }
       }),
@@ -96,6 +96,10 @@ export default function Checkout() {
       zone: zone?.zone,
     })
     applyCouponUse(coupon?.code ?? '')
+    /* Phase 5: the cart must empty once the order is placed — the confirmation
+       panel renders from the order snapshot, so clearing here is safe and
+       prevents accidental duplicate checkouts from a stale cart. */
+    clearCart()
     setOrder(o)
     setStep(3)
   }
@@ -172,7 +176,7 @@ export default function Checkout() {
         ))}
       </div>
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px]">
         <div>
           {step === 0 && (
             <>

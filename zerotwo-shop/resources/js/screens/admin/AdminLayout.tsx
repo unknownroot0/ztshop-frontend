@@ -227,12 +227,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <Link to="/admin" className="hover:text-white">Admin</Link>
             {current && current.to !== '/admin' && (<><ChevronRight size={13} /><span className="text-white">{current.label}</span></>)}
           </div>
-          <div className="flex items-center gap-3">
-            <span className="chip bg-emerald-500/15 text-emerald-400"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot" /> Live demo</span>
+          <div className="flex items-center gap-3 max-lg:gap-2">
+            <span className="chip bg-emerald-500/15 text-emerald-400 max-lg:hidden"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot" /> Live demo</span>
             <select
               value={adminRole}
               onChange={(e) => switchRole(e.target.value)}
-              className="field !w-44 !py-1.5 text-xs"
+              className="field !w-44 !py-1.5 text-xs max-lg:!w-32"
               title="Demo role switcher — instantly preview the console as another role"
             >
               {roleOptions.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}

@@ -1,7 +1,7 @@
 import {  useMemo, useState  } from 'react'
 import { Search, Eye, ShoppingBag, Plus, Trash2, FileText, Pencil } from 'lucide-react'
 import { useStore } from '../../lib/store'
-import { bdt, formatDate, formatDateTime, cx } from '../../lib/utils'
+import { bdt, formatDate, formatDateTime, cx, unitPrice } from '../../lib/utils'
 import { ORDER_FLOW } from '../../lib/types'
 import { PageHead, TH, TD, TableWrap, Drawer, Modal, Field, ConfirmDialog, EmptyState, EmptyRow } from './ui'
 import type { Order, OrderStatus, OrderItem, Size, Version } from '../../lib/types'
@@ -48,9 +48,8 @@ export default function AdminOrders() {
     if (draft.items.some((i) => i.productId === productId)) { toast('Product already in the draft order', 'warn'); return }
     const size: Size = p.isJersey ? (p.sizes[0] ?? 'M') : 'OS'
     const version: Version = 'fan'
-    const unit = p.isJersey
-      ? p.basePrice + (size === 'XXL' ? settings.surchargeXXL : size === 'XXXL' ? settings.surchargeXXXL : 0)
-      : p.basePrice
+    /* Phase 5: single pricing helper — surcharges + product discount stay consistent with the storefront */
+    const unit = unitPrice(p, size, version, settings)
     setDraft((d) => ({ ...d, items: [...d.items, { productId: p.id, name: p.name, team: p.team, size, version, qty: 1, unit }] }))
   }
 
@@ -321,7 +320,7 @@ export default function AdminOrders() {
                             setDraft((d) => ({ ...d, items: d.items.map((x, j) => {
                               if (j !== idx) return x
                               const p = products.find((pp) => pp.id === x.productId)
-                              const unit = p?.isJersey ? p.basePrice + (size === 'XXL' ? settings.surchargeXXL : size === 'XXXL' ? settings.surchargeXXXL : 0) : (p?.basePrice ?? x.unit)
+                              const unit = p ? unitPrice(p, size, x.version, settings) : x.unit
                               return { ...x, size, unit }
                             }) }))
                           }}
@@ -337,7 +336,7 @@ export default function AdminOrders() {
                             if (j !== idx) return x
                             const version = e.target.value as Version
                             const p = products.find((pp) => pp.id === x.productId)
-                            const unit = p?.isJersey ? p.basePrice + (x.size === 'XXL' ? settings.surchargeXXL : x.size === 'XXXL' ? settings.surchargeXXXL : 0) + (version === 'player' ? settings.playerUpcharge : 0) : (p?.basePrice ?? x.unit)
+                            const unit = p ? unitPrice(p, x.size, version, settings) : x.unit
                             return { ...x, version, unit }
                           }) }))}
                           className="field !w-24 !py-1.5 text-xs"

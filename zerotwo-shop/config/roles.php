@@ -20,11 +20,11 @@ return [
     'roles' => [
         'super_admin' => [
             'label' => 'Super Admin',
-            'sections' => ['overview', 'products', 'categories', 'variations', 'inventory', 'orders', 'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs'],
+            'sections' => ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs', 'backups'],
         ],
         'store_manager' => [
             'label' => 'Store Manager',
-            'sections' => ['overview', 'products', 'categories', 'variations', 'inventory', 'orders', 'customers', 'coupons', 'shipping', 'payments', 'settings', 'logs'],
+            'sections' => ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'shipping', 'payments', 'settings', 'logs', 'backups'],
         ],
         'product_manager' => [
             'label' => 'Product Manager',
@@ -49,8 +49,8 @@ return [
     ],
 
     'sections' => [
-        'overview', 'products', 'categories', 'variations', 'inventory', 'orders',
+        'overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders',
         'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping',
-        'payments', 'settings', 'users', 'logs',
+        'payments', 'settings', 'users', 'logs', 'backups',
     ],
 ];

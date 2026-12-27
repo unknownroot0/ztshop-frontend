@@ -220,7 +220,7 @@ export default function Shop() {
         </div>
       )}
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-[240px_1fr]">
+      <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[240px_1fr]">
         {/* sidebar */}
         <aside className="hidden lg:block">
           <div className="sticky top-24 card p-5">

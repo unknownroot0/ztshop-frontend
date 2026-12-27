@@ -134,7 +134,9 @@ export function maxAddableForProduct(p: Product, ctx: CartContext): number | nul
   const inCart = stats.perProduct[p.id] ?? 0
   const candidates: number[] = []
 
-  if (p.stock > 0) candidates.push(p.stock - inCart)
+  /* Phase 5: an out-of-stock product can never be added — 0, not unlimited. */
+  if (p.stock <= 0) return 0
+  candidates.push(p.stock - inCart)
   if (caps.maxTotalUnits !== null) candidates.push(caps.maxTotalUnits - stats.units)
   if (pl) {
     if (pl.maxPerOrder !== null) candidates.push(pl.maxPerOrder - inCart)

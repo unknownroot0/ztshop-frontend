@@ -23,7 +23,7 @@ export default function Contact() {
         Sizing question, bulk club order, or a print that did not arrive perfect? Message us — a real human from the Gulshan studio replies within 24 hours.
       </p>
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-[380px_1fr]">
+      <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-[380px_1fr]">
         <div className="space-y-4">
           {[
             [MapPin, 'Flagship studio', 'Level 3, Gulshan-1, Dhaka 1212\nOpen for pickup & exchanges'],
