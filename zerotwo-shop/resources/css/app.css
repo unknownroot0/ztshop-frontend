@@ -286,3 +286,10 @@ select.field {
   .invoice-sheet * { color: #111 !important; }
   header, footer, .no-print { display: none !important; }
 }
+
+/* ---- Responsive admin fix (Phase 5) ----
+   Grid/flex items in the admin shell may contain wide tables. The cards around
+   them already use overflow-x-auto; these rules let the items shrink so the
+   cards scroll internally instead of blowing the mobile layout wide. */
+.admin-main .grid > *, .admin-main .flex > * { min-width: 0; }
+.admin-main table { max-width: none; }

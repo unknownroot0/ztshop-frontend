@@ -209,7 +209,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
 
       {/* main */}
-      <div className="flex min-h-screen flex-1 flex-col lg:ml-60">
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col lg:ml-60">
         {/* mobile nav */}
         <div className="border-b border-line bg-charcoal px-4 py-3 max-lg:sticky max-lg:top-0 max-lg:z-40 max-lg:block lg:hidden">
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
@@ -241,7 +241,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </header>
 
-        <main className="flex-1 p-6 max-md:p-4">
+        <main className="admin-main min-w-0 flex-1 p-6 max-md:p-4">
           {denied ? <AccessDenied section={requested!.section} /> : children}
         </main>
         <footer className="border-t border-line px-6 py-4 text-xs text-neutral-600">

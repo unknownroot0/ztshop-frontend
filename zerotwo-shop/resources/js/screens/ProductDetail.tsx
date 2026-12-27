@@ -382,7 +382,7 @@ export default function ProductDetail() {
       {/* ============ REVIEWS ============ */}
       <section className="mt-16 border-t border-line pt-12">
         <div className="grid gap-10 lg:grid-cols-[1fr_380px]">
-          <div>
+          <div className="min-w-0">
             <div className="flex items-end justify-between">
               <h2 className="h-display text-3xl md:text-4xl">Customer <span className="text-zred">Reviews</span></h2>
               <span className="inline-flex items-center gap-2 text-sm text-neutral-400"><RatingStars rating={product.rating} size={16} /> {product.rating.toFixed(1)} / 5</span>
@@ -407,13 +407,13 @@ export default function ProductDetail() {
               ))}
             </div>
           </div>
-          <form onSubmit={submitReview} className="card h-fit p-6">
+          <form onSubmit={submitReview} className="card h-fit min-w-0 p-6">
             <h3 className="font-display text-xl">WRITE A REVIEW</h3>
             <p className="mt-1 text-xs text-neutral-500">Share your fit experience — it helps other fans.</p>
             <div className="mt-5 space-y-3">
               <div>
                 <label className="mb-1.5 block text-xs text-neutral-500">Rating</label>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {[5, 4, 3, 2, 1].map((r) => (
                     <label key={r} className="flex cursor-pointer items-center gap-1.5 border border-line px-3 py-2 text-sm hover:border-zred">
                       <input type="radio" name="rating" value={r} defaultChecked={r === 5} className="accent-[#e5152c]" /> {r}<Star size={12} className="text-amber-400" fill="currentColor" strokeWidth={0} />

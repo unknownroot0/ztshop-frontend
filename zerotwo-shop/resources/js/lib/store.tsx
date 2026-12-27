@@ -382,11 +382,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const p = products.find((x) => x.id === item.productId)
     if (!p) return { ok: false }
     const max = maxAddableForProduct(p, cartCtx())
-    const capped = max !== null ? Math.min(qty, Math.max(0, max)) : qty
+    // max = additional units addable; the absolute ceiling for this line is
+    // what is already in the cart plus what may still be added (§25.2/§25.4).
+    const absMax = max !== null ? Math.max(0, item.qty + max) : null
+    const capped = absMax !== null ? Math.min(qty, absMax) : qty
     const safe = Math.max(0, Math.min(capped, qty))
     if (safe === item.qty) {
-      return { ok: false, message: qty > item.qty && max !== null && max <= item.qty
-        ? `Maximum ${item.qty} units allowed for this product. You have already added ${item.qty}.`
+      return { ok: false, message: qty > item.qty && absMax !== null && item.qty >= absMax
+        ? `Maximum ${absMax} units allowed for this product. You have already added ${item.qty}.`
         : undefined, max }
     }
     if (safe === 0) {
@@ -394,8 +397,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return { ok: true, max, message: 'Item removed — the product limit allows no units.' }
     }
     setCart((prev) => prev.map((c, i) => (i === idx ? { ...c, qty: safe } : c)))
-    const message = qty > safe && max !== null
-      ? `Maximum ${max} units allowed for this product — quantity adjusted to ${safe}.`
+    const message = qty > safe && absMax !== null
+      ? `Maximum ${absMax} units allowed for this product — quantity adjusted to ${safe}.`
       : undefined
     return { ok: true, max, message }
   }

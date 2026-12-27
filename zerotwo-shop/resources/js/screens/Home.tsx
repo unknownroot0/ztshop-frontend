@@ -226,7 +226,7 @@ function Retro() {
   return (
     <section ref={ref} className="mx-auto max-w-7xl px-4 py-16 md:px-6 md:py-24">
       <div className="reveal grid gap-6 lg:grid-cols-[1fr_1.2fr]">
-        <div className="relative overflow-hidden">
+        <div className="relative min-w-0 overflow-hidden">
           <img src="/img/retro.jpg" alt="Retro collection" className="h-full min-h-72 w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-transparent to-transparent" />
           <div className="absolute bottom-0 p-7">
@@ -234,7 +234,7 @@ function Retro() {
             <h3 className="h-display mt-3 text-3xl md:text-4xl">Shirts that<br />made history</h3>
           </div>
         </div>
-        <div>
+        <div className="min-w-0">
           <span className="section-label">Retro collection</span>
           <h2 className="h-display mt-3 text-4xl md:text-6xl">Back In <span className="text-zred">Time</span></h2>
           <p className="mt-4 max-w-xl leading-relaxed text-neutral-400">

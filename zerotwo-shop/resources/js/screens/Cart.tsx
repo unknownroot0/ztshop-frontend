@@ -97,7 +97,8 @@ export default function Cart() {
               if (!p) return null
               const lt = lineTotal(p, item.size, item.version, item.qty, item.customName, item.customNumber, settings)
               const max = maxAddableForProduct(p, ctx)
-              const lineHasMax = max !== null && item.qty >= max
+              // max = additional units addable; the line is capped only when none remain (§25.2/§25.4).
+              const lineHasMax = max !== null && max === 0
               const flagged = validation.violations.some((v) => v.productId === p.id)
               const perLineMax = max !== null ? item.qty + max : null
               return (
