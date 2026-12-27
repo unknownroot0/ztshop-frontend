@@ -111,7 +111,10 @@ Behavior rules:
 - **Overview, Products, Categories, Variations, Inventory** — catalog & stock management.
 - **Orders** — manual order creation (customer picker with address & pricing
   pre-fill, line-item editor with size/variant repricing), order editing with an
-  audit timeline, status flow select, invoice shortcut.
+  audit timeline, status flow select, invoice shortcut. Admins can set **manual
+  unit prices** per line (original struck through on the invoice with a MANUAL
+  chip) and apply **order discounts** as a ৳ amount or % of subtotal — every
+  override and discount change is written to the order timeline and activity log.
 - **Customers** — purchase history drawer and per-customer limit override summary.
 - **Coupons, Reviews, Newsletter** — marketing surfaces.
 - **Banners** — 4 tabs: banners, home-page sections (toggle + reorder), navigation

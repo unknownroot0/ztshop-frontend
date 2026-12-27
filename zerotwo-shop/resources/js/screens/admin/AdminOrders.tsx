@@ -34,13 +34,21 @@ export default function AdminOrders() {
       items: [] as DraftItem[],
       payment: 'Cash on Delivery',
       zone: 'Inside Dhaka',
+      discountRaw: '0',
+      discountMode: 'amount' as 'amount' | 'percent',
       address: { name: '', phone: '', line1: '', area: '', city: 'Dhaka', postcode: '1212' },
     }
   }
 
   const draftSubtotal = draft.items.reduce((s, i) => s + i.unit * i.qty, 0)
   const draftShipping = draftSubtotal >= settings.freeShipOver ? 0 : (draft.zone === 'Inside Dhaka' ? settings.shipDhaka : settings.shipOutside)
-  const draftTotal = Math.max(0, draftSubtotal) + draftShipping
+  /* § admin pricing — order-level discount, entered as ৳ amount or % of subtotal */
+  const draftDiscount = (() => {
+    const n = Number(draft.discountRaw) || 0
+    const amt = draft.discountMode === 'percent' ? (draftSubtotal * Math.min(100, Math.max(0, n))) / 100 : n
+    return Math.max(0, Math.min(draftSubtotal, Math.round(amt)))
+  })()
+  const draftTotal = Math.max(0, draftSubtotal - draftDiscount) + draftShipping
 
   const addDraftItem = (productId: string) => {
     const p = products.find((x) => x.id === productId)
@@ -62,7 +70,7 @@ export default function AdminOrders() {
       email: draft.email,
       items: draft.items,
       subtotal: draftSubtotal,
-      discount: 0,
+      discount: draftDiscount,
       shipping: draftShipping,
       total: draftTotal,
       address: { ...draft.address },
@@ -70,8 +78,8 @@ export default function AdminOrders() {
       status: 'Confirmed' as const,
       zone: draft.zone,
     })
-    setOrderStatus(o.id, 'Confirmed', `Manual order created by ${'admin'} — ${draft.items.length} item(s)`)
-    addLog('order.create', `Manual order ${o.id} for ${draft.email} (${draft.items.length} items, ${bdt(draftTotal)})`)
+    setOrderStatus(o.id, 'Confirmed', `Manual order created by admin — ${draft.items.length} item(s)${draftDiscount > 0 ? `, discount ${bdt(draftDiscount)}` : ''}`)
+    addLog('order.create', `Manual order ${o.id} for ${draft.email} (${draft.items.length} items, ${bdt(draftTotal)}${draftDiscount > 0 ? `, discount ${bdt(draftDiscount)}` : ''})`)
     toast(`Order ${o.id} created`)
     setCreateOpen(false)
     setDraft(newDraft())
@@ -80,28 +88,43 @@ export default function AdminOrders() {
 
   /* ---------- order editor (Phase 3) ---------- */
   const [editing, setEditing] = useState<Order | null>(null)
-  const [editDraft, setEditDraft] = useState<{ items: OrderItem[]; address: Order['address']; payment: string; note: string } | null>(null)
+  const [editDraft, setEditDraft] = useState<{ items: OrderItem[]; address: Order['address']; payment: string; note: string; discountRaw: string; discountMode: 'amount' | 'percent' } | null>(null)
 
   const openEditor = (o: Order) => {
     setEditing(o)
-    setEditDraft({ items: JSON.parse(JSON.stringify(o.items)), address: { ...o.address }, payment: o.payment, note: '' })
+    setEditDraft({ items: JSON.parse(JSON.stringify(o.items)), address: { ...o.address }, payment: o.payment, note: '', discountRaw: o.discount > 0 ? String(o.discount) : '0', discountMode: 'amount' })
   }
 
   const editSubtotal = editDraft?.items.reduce((s, i) => s + i.unit * i.qty, 0) ?? 0
 
+  /* § admin pricing — clamp the discount to [0, subtotal]; % mode converts from the typed rate */
+  const editDiscount = (() => {
+    if (!editDraft) return 0
+    const n = Number(editDraft.discountRaw) || 0
+    const amt = editDraft.discountMode === 'percent' ? (editSubtotal * Math.min(100, Math.max(0, n))) / 100 : n
+    return Math.max(0, Math.min(editSubtotal, Math.round(amt)))
+  })()
+
   const saveEdit = () => {
     if (!editing || !editDraft) return
     if (editDraft.items.length === 0) { toast('An order needs at least one item', 'warn'); return }
+    /* audit trail: list every manual price override and the discount change on the timeline */
+    const overridden = editDraft.items.filter((x) => x.origUnit != null && x.origUnit !== x.unit)
+    const notes: string[] = []
+    if (editDraft.note.trim()) notes.push(editDraft.note.trim())
+    if (overridden.length) notes.push(`manual price: ${overridden.map((x) => `${x.name} ${bdt(x.origUnit!)}→${bdt(x.unit)}`).join(', ')}`)
+    if (editDiscount !== editing.discount) notes.push(`discount ${bdt(editing.discount)} → ${bdt(editDiscount)}`)
     const diff = editSubtotal !== editing.subtotal
     editOrder(editing.id, {
       items: editDraft.items,
       subtotal: editSubtotal,
+      discount: editDiscount,
       shipping: editDraft.items.length ? editing.shipping : 0,
-      total: Math.max(0, editSubtotal - editing.discount) + (editDraft.items.length ? editing.shipping : 0),
+      total: Math.max(0, editSubtotal - editDiscount) + (editDraft.items.length ? editing.shipping : 0),
       address: editDraft.address,
       payment: editDraft.payment,
-    }, `Order edited by admin${editDraft.note ? `: ${editDraft.note}` : ''}${diff ? ` — subtotal now ${bdt(editSubtotal)}` : ''}`)
-    addLog('order.edit', `${editing.id} edited (subtotal ${bdt(editSubtotal)})`)
+    }, `Order edited by admin${notes.length ? `: ${notes.join(' · ')}` : ''}${diff ? ` — subtotal now ${bdt(editSubtotal)}` : ''}`)
+    addLog('order.edit', `${editing.id} edited (subtotal ${bdt(editSubtotal)}${editDiscount > 0 ? `, discount ${bdt(editDiscount)}` : ''})`)
     toast(`Order ${editing.id} updated`)
     setEditing(null)
     setEditDraft(null)
@@ -129,7 +152,7 @@ export default function AdminOrders() {
     <div className="space-y-6">
       <PageHead
         title="Order Management"
-        sub={`${orders.length} orders · create manual orders, edit items and advance status`}
+        sub={`${orders.length} orders · create manual orders, edit items, set manual prices & discounts, advance status`}
         action={
           <div className="flex gap-2">
             <button onClick={() => setCreateOpen(true)} className="btn btn-red !py-2.5"><Plus size={14} /> New order</button>
@@ -229,14 +252,17 @@ export default function AdminOrders() {
                     <b className="text-white">{i.name}</b>
                     <span className="block text-xs text-neutral-500">Size {i.size} · {i.version} ×{i.qty}{i.customName ? ` · “${i.customName} ${i.customNumber ?? ''}”` : ''}</span>
                   </span>
-                  <span className="num-font">{bdt(i.unit * i.qty)}</span>
+                  <span className="num-font">
+                    {i.origUnit != null && i.origUnit !== i.unit && <s className="mr-1.5 text-xs text-neutral-500">{bdt(i.origUnit * i.qty)}</s>}
+                    {bdt(i.unit * i.qty)}
+                  </span>
                 </div>
               ))}
             </div>
             <dl className="mt-4 space-y-1.5 border-t border-line pt-3 text-sm">
               <div className="flex justify-between"><dt className="text-neutral-400">Subtotal</dt><dd>{bdt(view.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-neutral-400">Shipping</dt><dd>{bdt(view.shipping)}</dd></div>
-              {view.discount > 0 && <div className="flex justify-between text-emerald-400"><dt>Discount {view.coupon}</dt><dd>−{bdt(view.discount)}</dd></div>}
+              {view.discount > 0 && <div className="flex justify-between text-emerald-400"><dt>Discount {view.coupon ? `(${view.coupon})` : '(admin applied)'}</dt><dd>−{bdt(view.discount)}</dd></div>}
               <div className="flex justify-between pt-1 text-base"><dt className="font-semibold">Total</dt><dd className="num-font text-zred">{bdt(view.total)}</dd></div>
             </dl>
           </div>
@@ -321,7 +347,7 @@ export default function AdminOrders() {
                               if (j !== idx) return x
                               const p = products.find((pp) => pp.id === x.productId)
                               const unit = p ? unitPrice(p, size, x.version, settings) : x.unit
-                              return { ...x, size, unit }
+                              return { ...x, size, unit, origUnit: undefined }
                             }) }))
                           }}
                           className="field !w-20 !py-1.5 text-xs"
@@ -337,7 +363,7 @@ export default function AdminOrders() {
                             const version = e.target.value as Version
                             const p = products.find((pp) => pp.id === x.productId)
                             const unit = p ? unitPrice(p, x.size, version, settings) : x.unit
-                            return { ...x, version, unit }
+                            return { ...x, version, unit, origUnit: undefined }
                           }) }))}
                           className="field !w-24 !py-1.5 text-xs"
                         >
@@ -352,7 +378,14 @@ export default function AdminOrders() {
                           className="field !w-16 !py-1.5 text-center num-font text-xs"
                         />
                       </TD>
-                      <TD className="num-font text-xs">{bdt(i.unit)}</TD>
+                      <TD>
+                        <input
+                          type="number" min={0} value={i.unit} aria-label="Unit price"
+                          onChange={(e) => setDraft((d) => ({ ...d, items: d.items.map((x, j) => (j === idx ? { ...x, unit: Math.max(0, Math.round(Number(e.target.value) || 0)), origUnit: x.origUnit ?? x.unit } : x)) }))}
+                          className="field !w-24 !py-1.5 text-center num-font text-xs"
+                        />
+                        {i.origUnit != null && i.origUnit !== i.unit && <span className="mt-0.5 block text-center text-[10px] text-neutral-500 line-through num-font">{bdt(i.origUnit)}</span>}
+                      </TD>
                       <TD className="num-font">{bdt(i.unit * i.qty)}</TD>
                       <TD className="text-right"><button onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((_, j) => j !== idx) }))} className="text-neutral-500 hover:text-zred" aria-label="Remove item"><Trash2 size={14} /></button></TD>
                     </tr>
@@ -378,10 +411,25 @@ export default function AdminOrders() {
               </Field>
               <div className="card flex flex-col justify-center p-4 text-sm">
                 <div className="flex justify-between"><span className="text-neutral-400">Subtotal</span><span className="num-font">{bdt(draftSubtotal)}</span></div>
+                {draftDiscount > 0 && <div className="flex justify-between text-emerald-400"><span>Discount</span><span className="num-font">−{bdt(draftDiscount)}</span></div>}
                 <div className="flex justify-between"><span className="text-neutral-400">Shipping</span><span className="num-font">{draftShipping === 0 ? 'FREE' : bdt(draftShipping)}</span></div>
                 <div className="flex justify-between border-t border-line pt-1.5 font-semibold"><span>Total</span><span className="num-font text-zred">{bdt(draftTotal)}</span></div>
               </div>
             </div>
+
+            <Field label="Discount" hint="admin-applied — entered as ৳ amount or % of subtotal, shown on the invoice">
+              <div className="flex gap-2">
+                <input
+                  type="number" min={0} max={draft.discountMode === 'percent' ? 100 : undefined} value={draft.discountRaw} aria-label="Discount"
+                  onChange={(e) => setDraft((d) => ({ ...d, discountRaw: e.target.value }))}
+                  className="field num-font"
+                />
+                <div className="flex overflow-hidden rounded-md border border-line">
+                  <button type="button" onClick={() => setDraft((d) => ({ ...d, discountMode: 'amount' }))} className={cx('px-3 text-xs', draft.discountMode === 'amount' ? 'bg-zred text-white' : 'bg-panel text-neutral-400')}>৳</button>
+                  <button type="button" onClick={() => setDraft((d) => ({ ...d, discountMode: 'percent' }))} className={cx('px-3 text-xs', draft.discountMode === 'percent' ? 'bg-zred text-white' : 'bg-panel text-neutral-400')}>%</button>
+                </div>
+              </div>
+            </Field>
 
             <div className="flex gap-3">
               <button onClick={() => setConfirmingCreate(true)} className="btn btn-red">Create order · {bdt(draftTotal)}</button>
@@ -411,7 +459,14 @@ export default function AdminOrders() {
                         className="field !w-16 !py-1.5 text-center num-font text-xs"
                       />
                     </TD>
-                    <TD className="num-font text-xs">{bdt(i.unit)}</TD>
+                    <TD>
+                      <input
+                        type="number" min={0} value={i.unit} aria-label="Unit price"
+                        onChange={(e) => setEditDraft((d) => d ? { ...d, items: d.items.map((x, j) => (j === idx ? { ...x, unit: Math.max(0, Math.round(Number(e.target.value) || 0)), origUnit: x.origUnit ?? x.unit } : x)) } : d)}
+                        className="field !w-24 !py-1.5 text-center num-font text-xs"
+                      />
+                      {i.origUnit != null && i.origUnit !== i.unit && <span className="mt-0.5 block text-center text-[10px] text-neutral-500 line-through num-font">{bdt(i.origUnit)}</span>}
+                    </TD>
                     <TD className="num-font">{bdt(i.unit * i.qty)}</TD>
                     <TD className="text-right"><button onClick={() => setEditDraft((d) => d ? { ...d, items: d.items.filter((_, j) => j !== idx) } : d)} className="text-neutral-500 hover:text-zred" aria-label="Remove item"><Trash2 size={14} /></button></TD>
                   </tr>
@@ -424,7 +479,7 @@ export default function AdminOrders() {
                 const p = products.find((x) => x.id === e.target.value)
                 if (!p || !editDraft) return
                 const size: Size = p.isJersey ? (p.sizes[0] ?? 'M') : 'OS'
-                const unit = p.isJersey ? p.basePrice : p.basePrice
+                const unit = unitPrice(p, size, 'fan', settings)
                 setEditDraft({ ...editDraft, items: [...editDraft.items, { productId: p.id, name: p.name, team: p.team, size, version: 'fan', qty: 1, unit }] })
               }} className="field">
                 <option value="">Choose a product…</option>
@@ -446,11 +501,25 @@ export default function AdminOrders() {
               <Field label="Editor note" hint="written into the order timeline">
                 <input value={editDraft.note} onChange={(e) => setEditDraft({ ...editDraft, note: e.target.value })} className="field" placeholder="Customer called — size swap" />
               </Field>
+              <Field label="Discount" hint="admin-applied — recorded in the timeline and printed on the invoice">
+                <div className="flex gap-2">
+                  <input
+                    type="number" min={0} max={editDraft.discountMode === 'percent' ? 100 : undefined} value={editDraft.discountRaw} aria-label="Discount"
+                    onChange={(e) => setEditDraft({ ...editDraft, discountRaw: e.target.value })}
+                    className="field num-font"
+                  />
+                  <div className="flex overflow-hidden rounded-md border border-line">
+                    <button type="button" onClick={() => setEditDraft({ ...editDraft, discountMode: 'amount' })} className={cx('px-3 text-xs', editDraft.discountMode === 'amount' ? 'bg-zred text-white' : 'bg-panel text-neutral-400')}>৳</button>
+                    <button type="button" onClick={() => setEditDraft({ ...editDraft, discountMode: 'percent' })} className={cx('px-3 text-xs', editDraft.discountMode === 'percent' ? 'bg-zred text-white' : 'bg-panel text-neutral-400')}>%</button>
+                  </div>
+                </div>
+              </Field>
             </div>
 
-            <div className="card flex items-center justify-between p-4 text-sm">
-              <span className="text-neutral-400">New subtotal <b className="ml-1 num-font text-white">{bdt(editSubtotal)}</b> <span className="text-xs">(was {bdt(editing.subtotal)})</span></span>
-              <span className="num-font text-lg text-zred">total {bdt(Math.max(0, editSubtotal - editing.discount) + editing.shipping)}</span>
+            <div className="card p-4 text-sm">
+              <div className="flex justify-between"><span className="text-neutral-400">New subtotal <b className="ml-1 num-font text-white">{bdt(editSubtotal)}</b> <span className="text-xs">(was {bdt(editing.subtotal)})</span></span></div>
+              {editDiscount > 0 && <div className="mt-1 flex justify-between text-emerald-400"><span>Discount</span><span className="num-font">−{bdt(editDiscount)}</span></div>}
+              <div className="mt-1.5 flex justify-between border-t border-line pt-2"><span className="font-semibold">Total</span><span className="num-font text-lg text-zred">{bdt(Math.max(0, editSubtotal - editDiscount) + editing.shipping)}</span></div>
             </div>
 
             <div className="flex gap-3">

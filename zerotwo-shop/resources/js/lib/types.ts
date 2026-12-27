@@ -134,6 +134,8 @@ export interface OrderItem {
   version: Version
   qty: number
   unit: number
+  /** Unit price before an admin manual override — present only when the admin changed the price. */
+  origUnit?: number
   customName?: string
   customNumber?: string
 }

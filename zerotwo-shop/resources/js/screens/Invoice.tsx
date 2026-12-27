@@ -98,7 +98,14 @@ export default function Invoice() {
                 </td>
                 <td className="py-3 text-center text-neutral-300">{i.size}</td>
                 <td className="py-3 text-center num-font text-neutral-300">{i.qty}</td>
-                <td className="py-3 text-right num-font text-neutral-300">{bdt(i.unit)}</td>
+                <td className="py-3 text-right num-font text-neutral-300">
+                  {i.origUnit != null && i.origUnit !== i.unit ? (
+                    <>
+                      <s className="mr-1.5 text-neutral-500">{bdt(i.origUnit)}</s>{bdt(i.unit)}
+                      <span className="chip ml-2 bg-white/10 align-middle text-[9px] font-normal text-neutral-400">manual</span>
+                    </>
+                  ) : bdt(i.unit)}
+                </td>
                 <td className="py-3 text-right num-font">{bdt(i.unit * i.qty)}</td>
               </tr>
             ))}
@@ -110,7 +117,7 @@ export default function Invoice() {
             </tr>
             {order.discount > 0 && (
               <tr>
-                <td colSpan={4} className="py-2 text-right text-emerald-400">Discount {order.coupon ? `(${order.coupon})` : ''}</td>
+                <td colSpan={4} className="py-2 text-right text-emerald-400">Discount {order.coupon ? `(${order.coupon})` : '(admin applied)'}</td>
                 <td className="py-2 text-right num-font text-emerald-400">−{bdt(order.discount)}</td>
               </tr>
             )}
