@@ -13,7 +13,7 @@ black / charcoal / red storefront plus a full admin console, built on
 | `main` | The original Vite + React SPA prototype (frozen) |
 | `feat/laravel-inertia` | **This branch** — the same storefront restructured as a Laravel application |
 
-**Current status:** Phases 1–4 complete · Phase 5 (final testing & polish) pending.
+**Current status:** All five phases complete — prototype finished and fully tested.
 
 | Phase | Scope | Commit |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ black / charcoal / red storefront plus a full admin console, built on
 | 2 | Product catalog, size pricing, inventory, §25 cart & purchase limits admin | `ca2868e` |
 | 3 | Storefront & e-commerce management + §25.4 client-side cart enforcement | `c67285c` |
 | 4 | Granular permissions, custom roles, IP login history, backup management | `2f32eac` |
-| 5 | Final testing, responsive & polish pass | — pending approval |
+| 5 | Final testing & polish — 60/60 rule tests, 7/7 role matrix, ORDER_FLOW e2e, responsive fixes | `30a225f` + `d024122` |
 
 ---
 
