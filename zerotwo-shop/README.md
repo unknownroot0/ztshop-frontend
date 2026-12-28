@@ -6,7 +6,8 @@ black / charcoal / red storefront plus a full admin console, built on
 
 > **Demo project.** No real payments, emails or third-party integrations — catalog,
 > cart, orders and RBAC live in `localStorage` on top of demo seed data. All prices
-> in **৳ BDT**.
+> in **৳ BDT**. Production path (real MySQL/MariaDB persistence + full demo
+> removal) is tracked in the **UI/UX improvement backlog** below.
 
 | Branch | What it is |
 | --- | --- |
@@ -334,6 +335,40 @@ later polish pass. **Quick win** = small, low-risk, immediately user-visible;
 - [ ] **Quick-jump palette** (larger) — 18 sidebar sections is a lot of
   scanning; add a ⌘K / Ctrl-K palette to jump to a section, an order ID or a
   product.
+
+### Database & demo removal (production path)
+
+Decision: the production build will use a **MySQL / MariaDB-compatible
+database**. Today all shop state (cart, orders, RBAC, banners, limits,
+backups) lives in `localStorage`; Laravel only provides auth, routing, RBAC
+route guards and the page shell. The following happens **after the final
+feature update**:
+
+- [ ] **Move all shop data to MySQL/MariaDB** (larger) — wire the existing
+  Eloquent models (User, Category, Product, Order, OrderItem) plus carts,
+  coupons, banners, shipping zones, limits, reviews and settings to real
+  controllers, keeping `config/shop.php` as the pricing source of truth.
+  Switch `.env` to a MySQL/MariaDB connection (`DB_CONNECTION=mysql`) — the
+  migrations already target database-agnostic Laravel schemas.
+- [ ] **Server-side cart & limits enforcement** (larger) — port the §25.4
+  validation engine (`cartRules.ts`) to a backend service so limits cannot
+  be bypassed from the browser; keep the client-side checks as instant
+  feedback only.
+- [ ] **Remove demo credentials everywhere** — the admin sign-in
+  quick-access role buttons and the shared `admin123` hint, the storefront
+  demo customers (`customer@…` / `nusrat@…`), and the seeded demo accounts;
+  ship only real accounts created through the invite flow.
+- [ ] **Remove demo privileges from the admin console** — the header
+  "Live demo" chip, the instant role switcher, the "Locked · N sections"
+  preview and any other UI affordances that exist only for demonstration.
+- [ ] **Remove demo disclaimers from storefront surfaces** — the
+  "demonstration checkout" notices on cart / checkout / product / invoice,
+  once real payment methods (or their disabled states) are decided;
+  bKash / Nagad / Card become real gateway integrations or are removed from
+  the payment list.
+- [ ] **Replace simulated subsystems** — login-history IPs and the backup
+  pipeline (SSH/SFTP/FTP runs) are currently generated in the browser; make
+  them real or drop those screens before production.
 
 > Verified as already fine during the review (no action needed):
 > `prefers-reduced-motion` is handled in `app.css`, inputs have a proper
