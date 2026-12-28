@@ -35,6 +35,102 @@ black / charcoal / red storefront plus a full admin console, built on
 | ![Permissions matrix](docs/screenshots/admin-permissions.jpg) | ![Backup management](docs/screenshots/admin-backups.jpg) |
 | ![Logs & login history](docs/screenshots/admin-logs.jpg) | |
 
+<details>
+<summary><b>Complete screenshot index — all 63 shots, start to finish</b></summary>
+
+**Storefront**
+
+| File | Shows |
+| --- | --- |
+| `01-home.jpg` | Home page |
+| `02-shop.jpg` | Shop / catalog grid |
+| `40-product-detail.jpg` | Product detail (views, sizes, versions, pricing) |
+| `03-cart.jpg` | Cart |
+| `04-checkout.jpg` | Checkout |
+| `41-wishlist.jpg` | Wishlist with a saved kit |
+| `05-track-order.jpg` | Track order |
+| `22-invoice.jpg` | Printable invoice |
+| `06-about.jpg` | About |
+| `42-contact.jpg` | Contact |
+| `43-faq.jpg` | FAQ |
+| `07-login.jpg` | Login |
+| `44-register.jpg` | Registration |
+
+**Account area (customer)**
+
+| File | Shows |
+| --- | --- |
+| `45-account-dashboard.jpg` | Account dashboard |
+| `46-account-profile.jpg` | Profile |
+| `47-account-addresses.jpg` | Address book |
+| `48-account-orders.jpg` | Order history |
+| `49-account-order-detail.jpg` | Order detail with timeline |
+| `50-account-wishlist.jpg` | Saved kits |
+| `51-account-reviews.jpg` | My reviews |
+| `52-account-password.jpg` | Change password |
+
+**Admin console (all 18 sections)**
+
+| File | Shows |
+| --- | --- |
+| `08-admin-overview.jpg` | Overview dashboard |
+| `09-admin-products.jpg` | Products |
+| `53-admin-categories.jpg` | Categories & teams |
+| `18-admin-size-pricing.jpg` | Size pricing (surcharge editor) |
+| `19-admin-inventory.jpg` | Inventory / stock |
+| `17-admin-cart-purchase-limits.jpg` | §25 cart & purchase limits |
+| `11-admin-orders.jpg` | Order management |
+| `12-admin-customers.jpg` | Customers |
+| `13-admin-coupons.jpg` | Coupons |
+| `14-admin-banners.jpg` | Banners |
+| `24-admin-homepage-nav.jpg` | Homepage content + nav builder |
+| `15-admin-reviews.jpg` | Reviews moderation |
+| `54-admin-newsletter.jpg` | Newsletter subscribers |
+| `55-admin-shipping.jpg` | Shipping & delivery zones |
+| `56-admin-payments.jpg` | Payment methods |
+| `10-admin-settings.jpg` | Store settings |
+| `16-admin-users.jpg` | Admin users & roles |
+| `26-admin-permissions.jpg` | Role × section permission matrix |
+| `27-admin-logs.jpg` | Activity logs + login history |
+| `25-admin-backups.jpg` | Backup management |
+
+**Cart-limit rules in action (§25 / §25.4)**
+
+| File | Shows |
+| --- | --- |
+| `20-cart-min-violation.jpg` | Minimum-quantity violation banner in cart |
+| `21-max-clamp-toast.jpg` | Max-units clamp toast |
+| `23-checkout-gate.jpg` | Checkout gate blocking a rule-violating cart |
+| `30-p5-limit-warning-never-delete.jpg` | §25.6-5: tighter limits warn, never delete items |
+| `phase5-28-empty-cart.jpg` | Empty cart state |
+| `phase5-29-guest-value-gate.jpg` | Guest cart-value gate |
+
+**Invoice pricing feature (admin manual prices & discounts)**
+
+| File | Shows |
+| --- | --- |
+| `38-admin-edit-prices.jpg` | Order editor: price override + % discount toggle |
+| `39-admin-manual-order-price.jpg` | Manual order creator: manual price + 5% discount |
+| `37-admin-price-invoice.jpg` | Invoice with struck-through original price, MANUAL chip, "(admin applied)" discount |
+
+**Responsive verification & Phase 5 evidence**
+
+| File | Shows |
+| --- | --- |
+| `31-p5-mobile-home.jpg` / `34-p5-mobile-home-after.jpg` | Mobile home before / after the overflow fix |
+| `32-p5-mobile-admin-before.jpg` / `33-p5-mobile-admin-after.jpg` | Mobile admin console before / after |
+| `phase5-33-mobile-shop.jpg` | Mobile shop grid |
+| `phase5-34-mobile-admin.jpg` | Mobile admin console (second pass) |
+| `35-p5-tablet-home.jpg` | Tablet 768px |
+| `36-p5-desktop-final.jpg` | Desktop 1440px final |
+| `28-p5-home.jpg` | Home after Phase 5 polish |
+| `29-p5-invoice.jpg` | Invoice (Phase 5 verification) |
+| `phase5-30-login-history.jpg` | Login history with IP/method |
+| `phase5-31-order-drawer-invoice.jpg` | Admin order drawer with invoice shortcut |
+| `phase5-32-access-restricted.jpg` | RBAC access-restricted panel for limited roles |
+
+</details>
+
 ---
 
 ## Demo accounts
