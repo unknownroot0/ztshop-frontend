@@ -336,6 +336,40 @@ later polish pass. **Quick win** = small, low-risk, immediately user-visible;
   scanning; add a ⌘K / Ctrl-K palette to jump to a section, an order ID or a
   product.
 
+### Activity log — more detail (planned directions)
+
+Today every entry is a flat line `{ ts, user, action, detail, ip }` created by
+`addLog(action, detail)` (`store.tsx`). Directions for the upgrade — all
+backward-compatible with entries already in `localStorage`:
+
+- [ ] **Richer `LogEntry` model** (`lib/types.ts`) — add optional fields:
+  `role` (admin role label at time of action), `section` (admin section the
+  action happened in), `target` (affected entity — order ID, product name,
+  coupon code, email…), `severity` (`info | success | warning | critical`),
+  `changes` (`{ field, from, to }[]` before→after diff) and `meta`
+  (extra key/values such as order total, item count, surcharges). Old entries
+  keep rendering — every new field is optional.
+- [ ] **Auto-capture actor context in `addLog`** — derive `user`, `role`
+  (from `adminRole`/`roleLabelOf`) and `ip` automatically; accept a third
+  `extra` argument so call sites only pass what is specific to the action.
+- [ ] **Enrich the high-value call sites with before→after data** —
+  order create/edit/status (price overrides, discount delta, old→new status,
+  totals), admin users & permissions (role changes, gained/lost sections,
+  suspend/reactivate, invite), coupons (code/kind/value/min order),
+  shipping (fee changes, zone toggles), payments (method toggles), store
+  settings & size-pricing surcharges (field diffs), cart & purchase limits
+  (old→new limit values), backups (destination/job/run + quotas).
+  Destructive actions (`*.delete`, `permissions.reset`, `catalog.reset`,
+  suspend) → `severity: 'critical'`; creates → `'success'`; limit/permission
+  tightening → `'warning'`.
+- [ ] **Logs screen (`AdminLogs.tsx`) upgrade** — expandable rows that reveal
+  the before→after diff and metadata panel; severity + section filter
+  dropdowns next to the existing text search; severity counters in the page
+  header; relative timestamps ("5m ago") next to absolute time; CSV export
+  of the filtered list. Login-history tab stays as is.
+- [ ] **Update `SEED_LOGS`** so a fresh browser showcases the new rich
+  format on first visit.
+
 ### Database & demo removal (production path)
 
 Decision: the production build will use a **MySQL / MariaDB-compatible
