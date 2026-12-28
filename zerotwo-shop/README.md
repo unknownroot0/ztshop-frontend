@@ -267,6 +267,82 @@ are terminal. Every transition can carry an audit note on the order timeline.)
 
 ---
 
+## UI/UX improvement backlog (planned)
+
+Result of a screen-by-screen review (Home, Header, Shop, ProductDetail, Cart,
+Checkout, AdminLayout, `app.css`). Nothing here is blocking — tracked for a
+later polish pass. **Quick win** = small, low-risk, immediately user-visible;
+**larger** = needs a new component or interaction model.
+
+### Conversion flow
+
+- [ ] **Mini-cart flyout in the header** (larger) — the bag icon only shows a
+  count; the only way to inspect the cart is navigating to `/cart`. Add a
+  hover/click dropdown with line items, qty steppers, subtotal and a Checkout
+  button so users can preview the cart without leaving the page.
+- [ ] **Mobile wishlist entry point** (quick win) — the heart icon is
+  `hidden sm:grid` and the mobile drawer has no wishlist link, so screens
+  under 640px have no path to the wishlist at all. Always show the icon and
+  add a drawer link.
+- [ ] **Auto-switch to the BACK view on customization** (quick win) — typing a
+  custom name/number currently only shows the hint "switch to the BACK view
+  above"; `ProductDetail` should call `setView('back')` in the onChange
+  handlers instead of asking the user to do it.
+- [ ] **Scroll-to-top on pagination & filter changes in Shop** (quick win) —
+  there is no `scrollTo` in the router or Shop today, so opening page 2 or
+  applying a team/size filter leaves the viewport stuck mid-grid. Reset
+  scroll when `page` or any filter param changes.
+- [ ] **Inline checkout validation** (medium) — step 1 only fires a single
+  toast; add per-field error text (email format, BD phone `01XXXXXXXXX`) and
+  validate bKash/card fields inline instead of only at final submit.
+- [ ] **Address picker at checkout** (medium) — the form silently seeds only
+  the default saved address; offer radio selection over `session.addresses`
+  when a signed-in customer has more than one saved address.
+
+### Cart & pricing trust
+
+- [ ] **Coupon survives navigation** (quick win) — the applied coupon lives in
+  `useState` inside `Cart`, so browsing to a product and coming back loses it
+  (checkout keeps it via `?coupon=`). Move applied-coupon state into the
+  shared store like the rest of the cart state.
+- [ ] **Confirm before "Clear cart"** (quick win) — one tap currently wipes a
+  customized-print cart with no undo; add a confirm step or an undo toast.
+- [ ] **Related products show discounted prices** (quick win) — the
+  "Complete the Look" strip on ProductDetail renders `basePrice` directly,
+  ignoring `discountPct`, while ProductCard shows the sale price; reuse the
+  same price logic for consistency.
+
+### Global polish
+
+- [ ] **Per-page browser tab titles** (quick win) — no `document.title` update
+  exists anywhere; set `"{Page} — ZERO TWO SHOP"` per route in the router
+  compatibility layer.
+- [ ] **Bulletproof national flags** (quick win) — flag emoji in the National
+  section render as two-letter text ("AR", "BR") on Windows / older Android;
+  replace with small CSS dot flags or two-letter country codes.
+- [ ] **Back-to-top button** (quick win) — the homepage is ~9 sections tall
+  with no way back up except manual scrolling.
+- [ ] **Honest flash-sale chip** (quick win) — "Flash sale ends in …" ticks
+  forever even when the Featured tab has no discounted items; render the
+  countdown only when at least one sale product exists.
+
+### Admin console
+
+- [ ] **Sticky table headers** (medium) — Orders / Logs / Customers /
+  Inventory tables lose their column headers on long scrolls; make the
+  header rows sticky within their scroll containers.
+- [ ] **Quick-jump palette** (larger) — 18 sidebar sections is a lot of
+  scanning; add a ⌘K / Ctrl-K palette to jump to a section, an order ID or a
+  product.
+
+> Verified as already fine during the review (no action needed):
+> `prefers-reduced-motion` is handled in `app.css`, inputs have a proper
+> focus ring (`.field:focus`), the search overlay focuses and escapes
+> correctly, size buttons expose per-size stock and surcharges, and cart
+> restriction banners are clear.
+
+---
+
 ## Stack
 
 | Layer | Technology |
