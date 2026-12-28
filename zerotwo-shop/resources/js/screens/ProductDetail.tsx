@@ -297,15 +297,9 @@ export default function ProductDetail() {
               <span className="grid w-12 place-items-center num-font text-lg">{qty}</span>
               <button onClick={() => setQty(Math.min(qtyCap, qty + 1))} className="w-11 font-cond text-lg hover:bg-panel">+</button>
             </div>
-            <button onClick={() => addToCartFn(false)} className="btn btn-ghost flex-1 !py-4"><Heart size={16} /> Add to Wishlist</button>
+            <button onClick={() => { toggleWishlist(product.id); toast(wished ? 'Removed from wishlist' : 'Saved to wishlist') }} className="btn btn-ghost flex-1 !py-4"><Heart size={16} /> {wished ? 'In Wishlist ✓' : 'Add to Wishlist'}</button>
             <button onClick={() => addToCartFn(true)} disabled={product.stock <= 0} title={product.stock <= 0 ? 'Out of stock' : undefined} className="btn btn-red flex-1 !py-4 disabled:cursor-not-allowed disabled:opacity-50"><ShoppingBag size={16} /> {product.stock <= 0 ? 'Out of Stock' : <>Add to Cart · {bdt(total)}</>}</button>
           </div>
-          <button
-            onClick={() => { toggleWishlist(product.id); toast(wished ? 'Removed from wishlist' : 'Saved to wishlist') }}
-            className="mt-2 text-xs text-neutral-500 hover:text-white underline underline-offset-4"
-          >
-            {wished ? 'Saved to your wishlist ✓' : 'Save for later'}
-          </button>
 
           {/* trust row */}
           <div className="mt-8 grid grid-cols-3 gap-3 text-xs">
