@@ -29,7 +29,7 @@ export default function AdminCustomers() {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search customers…" className="field !pl-10" />
       </div>
 
-      <TableWrap>
+      <TableWrap sticky>
         <thead>
           <tr className="border-b border-line"><TH>Customer</TH><TH>Contact</TH><TH>Segment</TH><TH>Orders</TH><TH>Lifetime spend</TH><TH>Addresses</TH><TH>Joined</TH><TH></TH></tr>
         </thead>

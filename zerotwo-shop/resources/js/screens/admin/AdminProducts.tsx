@@ -1,6 +1,7 @@
-import {  useMemo, useState  } from 'react'
+import {  useEffect, useMemo, useState  } from 'react'
 import { Plus, Pencil, Trash2, Search, PackageX, Upload, X } from 'lucide-react'
 import { useStore } from '../../lib/store'
+import { useLocation } from '../../lib/router'
 import { bdt, cx, uid, fileToDataUrl, discountedBase } from '../../lib/utils'
 import ProductVisual from '../../components/ProductVisual'
 import { Modal, PageHead, TH, TD, TableWrap, Toggle, ConfirmDialog, EmptyState, EmptyRow, Field } from './ui'
@@ -20,6 +21,12 @@ const blank = (): Product => ({
 export default function AdminProducts() {
   const { products, upsertProduct, deleteProduct, resetProducts, toast } = useStore()
   const [q, setQ] = useState('')
+  /* Phase 3 quick-jump palette: /admin/products?q=<name> pre-fills the filter */
+  const loc = useLocation()
+  useEffect(() => {
+    const pq = new URLSearchParams(loc.search).get('q')
+    if (pq !== null) setQ(pq)
+  }, [loc.search])
   const [cat, setCat] = useState('')
   const [editing, setEditing] = useState<Product | null>(null)
   const [isNew, setIsNew] = useState(false)

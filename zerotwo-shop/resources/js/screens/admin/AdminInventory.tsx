@@ -51,7 +51,7 @@ export default function AdminInventory() {
         )}
       </div>
 
-      <TableWrap>
+      <TableWrap sticky>
         <thead>
           <tr className="border-b border-line"><TH>Product</TH><TH>Collection</TH><TH>Current stock</TH><TH>Status</TH><TH>Base price</TH><TH>Stock value</TH></tr>
         </thead>

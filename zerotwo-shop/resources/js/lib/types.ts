@@ -177,6 +177,9 @@ export interface Coupon {
   uses: number
 }
 
+/** Convenience alias for LogEntry.severity. */
+export type LogSeverity = NonNullable<LogEntry['severity']>
+
 /** Coupon snapshot applied to the active cart — persists across navigation and reloads. */
 export interface AppliedCoupon {
   code: string
@@ -252,6 +255,13 @@ export interface ShipZone {
   active: boolean
 }
 
+/** Activity log 2.0 — one before→after diff row for edited fields. */
+export interface LogChange {
+  field: string
+  from: string | number | null
+  to: string | number | null
+}
+
 export interface LogEntry {
   id: string
   ts: string
@@ -260,6 +270,18 @@ export interface LogEntry {
   detail: string
   /** Simulated source IP (Phase 4 IP logging). */
   ip?: string
+  /** Activity log 2.0 — admin role label at the time of the action. */
+  role?: string
+  /** Activity log 2.0 — admin section the action happened in. */
+  section?: string
+  /** Activity log 2.0 — affected entity: order id, product name, coupon code, email… */
+  target?: string
+  /** Activity log 2.0 — visual severity: info | success | warning | critical. */
+  severity?: 'info' | 'success' | 'warning' | 'critical'
+  /** Activity log 2.0 — before→after diff of the edited fields. */
+  changes?: LogChange[]
+  /** Activity log 2.0 — extra key/values: order total, item count, surcharges… */
+  meta?: Record<string, string | number>
 }
 
 /** Sign-in audit trail (Phase 4 login history). */

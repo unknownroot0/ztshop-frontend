@@ -1,10 +1,11 @@
-import {  useMemo, useState  } from 'react'
+import {  useEffect, useMemo, useState  } from 'react'
 import { Search, Eye, ShoppingBag, Plus, Trash2, FileText, Pencil } from 'lucide-react'
 import { useStore } from '../../lib/store'
+import { useLocation } from '../../lib/router'
 import { bdt, formatDate, formatDateTime, cx, unitPrice } from '../../lib/utils'
 import { ORDER_FLOW } from '../../lib/types'
 import { PageHead, TH, TD, TableWrap, Drawer, Modal, Field, ConfirmDialog, EmptyState, EmptyRow } from './ui'
-import type { Order, OrderStatus, OrderItem, Size, Version } from '../../lib/types'
+import type { Order, OrderStatus, OrderItem, Size, Version, LogChange } from '../../lib/types'
 
 const STATUSES: OrderStatus[] = ['Pending', 'Confirmed', 'Printing', 'Shipped', 'Delivered', 'Cancelled']
 export const COLOR: Record<string, string> = {
@@ -19,6 +20,13 @@ export default function AdminOrders() {
     products, users, settings,
   } = useStore()
   const [q, setQ] = useState('')
+  /* Phase 3 quick-jump palette: /admin/orders?q=<order id> pre-fills the filter,
+     including when the palette navigates while this screen is already open. */
+  const loc = useLocation()
+  useEffect(() => {
+    const pq = new URLSearchParams(loc.search).get('q')
+    if (pq !== null) setQ(pq)
+  }, [loc.search])
   const [status, setStatus] = useState('')
   const [view, setView] = useState<Order | null>(null)
   const [confirmingCreate, setConfirmingCreate] = useState(false)
@@ -79,7 +87,11 @@ export default function AdminOrders() {
       zone: draft.zone,
     })
     setOrderStatus(o.id, 'Confirmed', `Manual order created by admin — ${draft.items.length} item(s)${draftDiscount > 0 ? `, discount ${bdt(draftDiscount)}` : ''}`)
-    addLog('order.create', `Manual order ${o.id} for ${draft.email} (${draft.items.length} items, ${bdt(draftTotal)}${draftDiscount > 0 ? `, discount ${bdt(draftDiscount)}` : ''})`)
+    addLog('order.create', `Manual order ${o.id} for ${draft.email} (${draft.items.length} items, ${bdt(draftTotal)}${draftDiscount > 0 ? `, discount ${bdt(draftDiscount)}` : ''})`, {
+      target: o.id,
+      severity: 'success',
+      meta: { customer: draft.email, items: draft.items.length, total: draftTotal, ...(draftDiscount > 0 ? { discount: draftDiscount } : {}) },
+    })
     toast(`Order ${o.id} created`)
     setCreateOpen(false)
     setDraft(newDraft())
@@ -124,7 +136,16 @@ export default function AdminOrders() {
       address: editDraft.address,
       payment: editDraft.payment,
     }, `Order edited by admin${notes.length ? `: ${notes.join(' · ')}` : ''}${diff ? ` — subtotal now ${bdt(editSubtotal)}` : ''}`)
-    addLog('order.edit', `${editing.id} edited (subtotal ${bdt(editSubtotal)}${editDiscount > 0 ? `, discount ${bdt(editDiscount)}` : ''})`)
+    const changes: LogChange[] = overridden.map((x) => ({ field: x.name, from: x.origUnit ?? null, to: x.unit }))
+    if (editDiscount !== editing.discount) changes.push({ field: 'Discount (৳)', from: editing.discount, to: editDiscount })
+    if (editSubtotal !== editing.subtotal) changes.push({ field: 'Subtotal (৳)', from: editing.subtotal, to: editSubtotal })
+    if (editDraft.payment !== editing.payment) changes.push({ field: 'Payment method', from: editing.payment, to: editDraft.payment })
+    addLog('order.edit', `${editing.id} edited (subtotal ${bdt(editSubtotal)}${editDiscount > 0 ? `, discount ${bdt(editDiscount)}` : ''})`, {
+      target: editing.id,
+      severity: overridden.length ? 'warning' : 'info',
+      changes,
+      meta: { items: editDraft.items.length, subtotal: editSubtotal, discount: editDiscount, total: Math.max(0, editSubtotal - editDiscount) + (editDraft.items.length ? editing.shipping : 0) },
+    })
     toast(`Order ${editing.id} updated`)
     setEditing(null)
     setEditDraft(null)
@@ -141,7 +162,11 @@ export default function AdminOrders() {
 
   const update = (o: Order, s: OrderStatus) => {
     setOrderStatus(o.id, s, s === 'Shipped' ? 'Handed to courier (Steadfast)' : undefined)
-    addLog('order.status', `${o.id} → ${s}`)
+    addLog('order.status', `${o.id} → ${s}`, {
+      target: o.id,
+      severity: s === 'Cancelled' ? 'warning' : 'info',
+      changes: [{ field: 'Status', from: o.status, to: s }],
+    })
     setView(null)
     toast(`${o.id} marked ${s}`)
   }
@@ -171,7 +196,7 @@ export default function AdminOrders() {
         </select>
       </div>
 
-      <TableWrap>
+      <TableWrap sticky>
         <thead>
           <tr className="border-b border-line"><TH>Order</TH><TH>Customer</TH><TH>Items</TH><TH>Payment</TH><TH>Total</TH><TH>Status</TH><TH>Date</TH><TH></TH></tr>
         </thead>

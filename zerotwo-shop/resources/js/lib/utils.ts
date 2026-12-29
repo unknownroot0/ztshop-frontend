@@ -87,6 +87,16 @@ export function formatDateTime(iso: string): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 }
 
+/** Phase 3 — compact relative timestamp ("5m ago") shown next to the absolute time in logs. */
+export function relTime(iso: string): string {
+  const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000)
+  if (s < 45) return 'just now'
+  if (s < 3600) return `${Math.round(s / 60)}m ago`
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`
+  if (s < 604800) return `${Math.round(s / 86400)}d ago`
+  return formatDateTime(iso)
+}
+
 export function nextOrderId(): string {
   return 'ZT-' + Math.floor(10400 + Math.random() * 900)
 }

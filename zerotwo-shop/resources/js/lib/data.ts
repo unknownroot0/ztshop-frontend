@@ -493,10 +493,81 @@ export const SEED_ORDERS: Order[] = [
   },
 ]
 
+/* Activity log 2.0 — a fresh browser opens with rich entries so every new
+   surface (severity chips, before→after diffs, metadata panel, filters) has
+   something real to show on first visit. Timestamps use fractional days so
+   the relative column reads "just now / 45m ago / 2h ago…". */
 export const SEED_LOGS: LogEntry[] = [
-  { id: 'l1', ts: iso(3), user: 'admin@zerotwoshop.com', action: 'settings.update', detail: 'XXL surcharge set to ৳500' },
-  { id: 'l2', ts: iso(2), user: 'admin@zerotwoshop.com', action: 'product.update', detail: 'Updated stock for Bangladesh Cricket ODI Jersey 2025' },
-  { id: 'l3', ts: iso(1), user: 'admin@zerotwoshop.com', action: 'coupon.create', detail: 'Created coupon TIGERS200' },
+  {
+    id: 'l1', ts: iso(0.008), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'settings',
+    action: 'store.update', detail: 'Store settings saved (low stock threshold tightened)',
+    target: 'Store settings', severity: 'info',
+    changes: [{ field: 'Low stock threshold', from: 5, to: 8 }],
+    meta: { supportEmail: 'support@zerotwoshop.com' },
+  },
+  {
+    id: 'l2', ts: iso(0.04), user: 'orders@zerotwoshop.com', role: 'Order Manager', section: 'orders',
+    action: 'order.status', detail: 'ZT-10423 → Printing — payment verified via bKash TRX CID8213',
+    target: 'ZT-10423', severity: 'info',
+    changes: [{ field: 'Status', from: 'Confirmed', to: 'Printing' }],
+    meta: { total: 4740, items: 2, shipping: 'Inside Dhaka · ৳80' },
+  },
+  {
+    id: 'l3', ts: iso(0.09), user: 'catalog@zerotwoshop.com', role: 'Product Manager', section: 'products',
+    action: 'product.delete', detail: 'Deleted Real Madrid Away 2026 (discontinued by supplier)',
+    target: 'Real Madrid Away 2026', severity: 'critical',
+    changes: [{ field: 'Stock', from: 14, to: 0 }, { field: 'Visibility', from: 'Live', to: 'Removed' }],
+  },
+  {
+    id: 'l4', ts: iso(0.2), user: 'manager@zerotwoshop.com', role: 'Store Manager', section: 'users',
+    action: 'permissions.update', detail: 'Content Editor lost access to Shipping',
+    target: 'Content Editor', severity: 'warning',
+    changes: [{ field: SECTION_LABELS.shipping, from: 'Allowed', to: 'Locked' }],
+  },
+  {
+    id: 'l5', ts: iso(0.35), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'limits',
+    action: 'limits.update', detail: 'Global cart limits saved (max 4 products · max 8 units · applies to both)',
+    target: 'Global cart limits', severity: 'warning',
+    changes: [{ field: 'Max distinct products', from: 5, to: 4 }, { field: 'Max total units', from: 10, to: 8 }],
+    meta: { appliesTo: 'guests + customers' },
+  },
+  {
+    id: 'l6', ts: iso(0.6), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'users',
+    action: 'admin.suspend', detail: 'Suspended content@zerotwoshop.com — repeated failed permission escalations',
+    target: 'content@zerotwoshop.com', severity: 'critical',
+    changes: [{ field: 'Account status', from: 'active', to: 'suspended' }],
+    meta: { sectionsLost: 12 },
+  },
+  {
+    id: 'l7', ts: iso(1), user: 'orders@zerotwoshop.com', role: 'Order Manager', section: 'orders',
+    action: 'order.create', detail: 'Manual order ZT-10431 for nusrat@example.com (3 items, ৳5,820, discount ৳400)',
+    target: 'ZT-10431', severity: 'success',
+    meta: { customer: 'nusrat@example.com', items: 3, total: 5820, discount: 400, channel: 'phone order' },
+  },
+  {
+    id: 'l8', ts: iso(1.4), user: 'catalog@zerotwoshop.com', role: 'Product Manager', section: 'products',
+    action: 'product.create', detail: 'Created Brazil Home 2026 — fan version, 6 sizes',
+    target: 'Brazil Home 2026', severity: 'success',
+    meta: { basePrice: 1590, sizes: 6, version: 'fan' },
+  },
+  {
+    id: 'l9', ts: iso(1.8), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'shipping',
+    action: 'shipping.update', detail: 'Flat rates saved — free-shipping threshold raised to ৳5,000',
+    target: 'Flat rates', severity: 'info',
+    changes: [{ field: 'Dhaka fee', from: 80, to: 80 }, { field: 'Outside Dhaka fee', from: 120, to: 130 }, { field: 'Free over', from: 4000, to: 5000 }],
+  },
+  {
+    id: 'l10', ts: iso(2), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'coupons',
+    action: 'coupon.create', detail: 'Created coupon TIGERS200 — ৳200 off, min order ৳2,000',
+    target: 'TIGERS200', severity: 'success',
+    meta: { kind: 'fixed', value: 200, minOrder: 2000 },
+  },
+  {
+    id: 'l11', ts: iso(2.1), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'backups',
+    action: 'backup.run', detail: 'Nightly catalog sync → ZT SFTP vault (full, 49.6 MB)',
+    target: 'Nightly catalog sync', severity: 'success',
+    meta: { destination: 'ZT SFTP vault', type: 'full', sizeMb: 49.6, scope: 'database' },
+  },
 ]
 
 export const TESTIMONIALS = [

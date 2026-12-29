@@ -3,7 +3,7 @@ import { Plus, Pencil, Trash2, TicketX } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { bdt, cx, uid } from '../../lib/utils'
 import { Modal, PageHead, TH, TD, TableWrap, Toggle, ConfirmDialog, EmptyState, EmptyRow, Field } from './ui'
-import type { Coupon } from '../../lib/types'
+import type { Coupon, LogChange } from '../../lib/types'
 
 export default function AdminCoupons() {
   const { coupons, saveCoupon, deleteCoupon, toast, addLog } = useStore()
@@ -20,8 +20,23 @@ export default function AdminCoupons() {
     if (editing!.kind !== 'shipping' && (!Number.isFinite(editing!.value) || editing!.value <= 0)) errs.value = 'Value must be greater than zero.'
     setErrors(errs)
     if (Object.keys(errs).length > 0) return
-    saveCoupon({ ...editing!, code: editing!.code.toUpperCase().trim() })
-    addLog('coupon.save', `${editing!.code.toUpperCase()} (${editing!.kind})`)
+    const code = editing!.code.toUpperCase().trim()
+    const before = coupons.find((c) => c.id === editing!.id)
+    const changes: LogChange[] = []
+    if (before) {
+      if (before.code !== code) changes.push({ field: 'Code', from: before.code, to: code })
+      if (before.kind !== editing!.kind) changes.push({ field: 'Kind', from: before.kind, to: editing!.kind })
+      if (before.value !== editing!.value) changes.push({ field: 'Value', from: before.value, to: editing!.value })
+      if (before.minOrder !== editing!.minOrder) changes.push({ field: 'Min order (৳)', from: before.minOrder, to: editing!.minOrder })
+      if (before.active !== editing!.active) changes.push({ field: 'Active', from: before.active ? 'On' : 'Off', to: editing!.active ? 'On' : 'Off' })
+    }
+    saveCoupon({ ...editing!, code })
+    addLog('coupon.save', `${code} (${editing!.kind})`, {
+      target: code,
+      severity: before ? 'info' : 'success',
+      changes,
+      meta: { kind: editing!.kind, value: editing!.value, minOrder: editing!.minOrder },
+    })
     setEditing(null)
     toast(isNew ? 'Coupon created' : 'Coupon updated')
   }
@@ -29,7 +44,7 @@ export default function AdminCoupons() {
   const confirmDelete = () => {
     if (!confirming) return
     deleteCoupon(confirming.id)
-    addLog('coupon.delete', `Deleted coupon ${confirming.code}`)
+    addLog('coupon.delete', `Deleted coupon ${confirming.code}`, { target: confirming.code, severity: 'critical' })
     toast(`Coupon ${confirming.code} deleted`)
     setConfirming(null)
   }

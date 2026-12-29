@@ -6,7 +6,7 @@ import {
 import { useStore } from '../../lib/store'
 import { formatDateTime, cx, uid } from '../../lib/utils'
 import { PageHead, TH, TD, TableWrap, Modal, Field, Toggle, ConfirmDialog, EmptyState, StatCard } from './ui'
-import type { BackupDestination, BackupJob } from '../../lib/types'
+import type { BackupDestination, BackupJob, LogChange } from '../../lib/types'
 
 const KIND_META: Record<BackupDestination['kind'], { icon: React.ElementType; label: string; defaultPort: number }> = {
   ssh: { icon: Terminal, label: 'SSH', defaultPort: 22 },
@@ -37,8 +37,24 @@ export default function AdminBackups() {
 
   const saveDest = () => {
     if (!editingDest!.name.trim() || !editingDest!.host.trim()) { toast('Name and host are required', 'warn'); return }
+    const before = backupDestinations.find((d) => d.id === editingDest!.id)
+    const changes: LogChange[] = []
+    if (before) {
+      if (before.kind !== editingDest!.kind) changes.push({ field: 'Kind', from: before.kind, to: editingDest!.kind })
+      if (before.name !== editingDest!.name) changes.push({ field: 'Name', from: before.name, to: editingDest!.name })
+      if (before.host !== editingDest!.host) changes.push({ field: 'Host', from: before.host, to: editingDest!.host })
+      if (before.port !== editingDest!.port) changes.push({ field: 'Port', from: before.port, to: editingDest!.port })
+      if (before.user !== editingDest!.user) changes.push({ field: 'User', from: before.user, to: editingDest!.user })
+      if (before.path !== editingDest!.path) changes.push({ field: 'Path', from: before.path, to: editingDest!.path })
+      if (before.active !== editingDest!.active) changes.push({ field: 'Active', from: before.active ? 'On' : 'Off', to: editingDest!.active ? 'On' : 'Off' })
+    }
     saveBackupDestination(editingDest!)
-    addLog('backup.destination', `${editingDest!.kind}: ${editingDest!.name} (${editingDest!.host}:${editingDest!.port})`)
+    addLog('backup.destination', `${editingDest!.kind}: ${editingDest!.name} (${editingDest!.host}:${editingDest!.port})`, {
+      target: editingDest!.name,
+      severity: before ? 'info' : 'success',
+      changes,
+      meta: { kind: editingDest!.kind, host: `${editingDest!.host}:${editingDest!.port}` },
+    })
     toast(isNewDest ? 'Destination added' : 'Destination updated')
     setEditingDest(null)
   }
@@ -46,8 +62,23 @@ export default function AdminBackups() {
   const saveJob = () => {
     if (!editingJob!.name.trim()) { toast('Job name is required', 'warn'); return }
     if (!editingJob!.destinationId) { toast('Pick a backup destination', 'warn'); return }
+    const before = backupJobs.find((j) => j.id === editingJob!.id)
+    const changes: LogChange[] = []
+    if (before) {
+      if (before.name !== editingJob!.name) changes.push({ field: 'Name', from: before.name, to: editingJob!.name })
+      if (before.scope !== editingJob!.scope) changes.push({ field: 'Scope', from: before.scope, to: editingJob!.scope })
+      if (before.schedule !== editingJob!.schedule) changes.push({ field: 'Schedule', from: before.schedule, to: editingJob!.schedule })
+      if (before.compression !== editingJob!.compression) changes.push({ field: 'Compression', from: before.compression, to: editingJob!.compression })
+      if (before.incremental !== editingJob!.incremental) changes.push({ field: 'Incremental', from: before.incremental ? 'On' : 'Off', to: editingJob!.incremental ? 'On' : 'Off' })
+      if (before.destinationId !== editingJob!.destinationId) changes.push({ field: 'Destination', from: destName(before.destinationId), to: destName(editingJob!.destinationId) })
+    }
     saveBackupJob(editingJob!)
-    addLog('backup.job', `${editingJob!.name} — ${editingJob!.scope}, ${editingJob!.schedule}, ${editingJob!.compression}, incremental: ${editingJob!.incremental}`)
+    addLog('backup.job', `${editingJob!.name} — ${editingJob!.scope}, ${editingJob!.schedule}, ${editingJob!.compression}, incremental: ${editingJob!.incremental}`, {
+      target: editingJob!.name,
+      severity: before ? 'info' : 'success',
+      changes,
+      meta: { scope: editingJob!.scope, schedule: editingJob!.schedule, destination: destName(editingJob!.destinationId) },
+    })
     toast(isNewJob ? 'Backup job created' : 'Backup job updated')
     setEditingJob(null)
   }
@@ -134,7 +165,7 @@ export default function AdminBackups() {
                         {d.lastTestOk && <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400"><CheckCircle2 size={12} /> {d.lastTestAt ? formatDateTime(d.lastTestAt) : 'OK'}</span>}
                       </div>
                     </TD>
-                    <TD><Toggle checked={d.active} onChange={(v) => { saveBackupDestination({ ...d, active: v }); addLog('backup.destination', `${d.name} ${v ? 'activated' : 'paused'}`) }} /></TD>
+                    <TD><Toggle checked={d.active} onChange={(v) => { saveBackupDestination({ ...d, active: v }); addLog('backup.destination', `${d.name} ${v ? 'activated' : 'paused'}`, { target: d.name, severity: v ? 'info' : 'warning', changes: [{ field: 'State', from: d.active ? 'Active' : 'Paused', to: v ? 'Active' : 'Paused' }] }) }} /></TD>
                     <TD className="text-right">
                       <div className="flex justify-end gap-1.5">
                         <button onClick={() => { setEditingDest({ ...d }); setIsNewDest(false) }} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-white" aria-label="Edit destination"><Pencil size={13} /></button>
@@ -249,7 +280,7 @@ export default function AdminBackups() {
           </div>
           {isSuper && (
             <button
-              onClick={() => { updateBackupLimits(limits); addLog('backup.limits', `max destinations ${limits.maxDestinations}, max jobs ${limits.maxJobs}`); toast('Backup quotas updated') }}
+              onClick={() => { const changes: LogChange[] = []; if (backupLimits.maxDestinations !== limits.maxDestinations) changes.push({ field: 'Max destinations', from: backupLimits.maxDestinations, to: limits.maxDestinations }); if (backupLimits.maxJobs !== limits.maxJobs) changes.push({ field: 'Max jobs', from: backupLimits.maxJobs, to: limits.maxJobs }); updateBackupLimits(limits); addLog('backup.limits', `max destinations ${limits.maxDestinations}, max jobs ${limits.maxJobs}`, { target: 'Backup quotas', severity: 'warning', changes }); toast('Backup quotas updated') }}
               disabled={!limitsDirty}
               className="btn btn-red !py-2.5"
             ><Save size={14} /> Save quotas</button>
@@ -369,7 +400,7 @@ export default function AdminBackups() {
       <ConfirmDialog
         open={!!confirmingDest}
         onClose={() => setConfirmingDest(null)}
-        onConfirm={() => { if (confirmingDest) { deleteBackupDestination(confirmingDest.id); addLog('backup.destination_delete', confirmingDest.name); toast('Destination removed'); setConfirmingDest(null) } }}
+        onConfirm={() => { if (confirmingDest) { deleteBackupDestination(confirmingDest.id); addLog('backup.destination_delete', `Deleted destination ${confirmingDest.name}`, { target: confirmingDest.name, severity: 'critical' }); toast('Destination removed'); setConfirmingDest(null) } }}
         title="Delete this destination?"
         message={`“${confirmingDest?.name ?? ''}” is removed. Jobs pointing at it are paused until a new destination is chosen.`}
         confirmLabel="Delete destination"
@@ -377,7 +408,7 @@ export default function AdminBackups() {
       <ConfirmDialog
         open={!!confirmingJob}
         onClose={() => setConfirmingJob(null)}
-        onConfirm={() => { if (confirmingJob) { deleteBackupJob(confirmingJob.id); addLog('backup.job_delete', confirmingJob.name); toast('Backup job removed'); setConfirmingJob(null) } }}
+        onConfirm={() => { if (confirmingJob) { deleteBackupJob(confirmingJob.id); addLog('backup.job_delete', `Deleted job ${confirmingJob.name}`, { target: confirmingJob.name, severity: 'critical' }); toast('Backup job removed'); setConfirmingJob(null) } }}
         title="Delete this backup job?"
         message={`“${confirmingJob?.name ?? ''}” and its run history are removed from this browser.`}
         confirmLabel="Delete job"

@@ -71,7 +71,11 @@ export default function AdminUsers() {
       createdAt: new Date().toISOString(),
     }
     addUser(u)
-    addLog('admin.invite', `Invited ${email} as ${roleLabelOf(form.role)}`)
+    addLog('admin.invite', `Invited ${email} as ${roleLabelOf(form.role)}`, {
+      target: email,
+      severity: 'success',
+      meta: { role: roleLabelOf(form.role), sections: permissions[form.role as AdminRole]?.length ?? 0 },
+    })
     toast(`${u.name} added as ${roleLabelOf(form.role)}`)
     setForm({ name: '', email: '', role: 'support_agent' })
     setFormErrors({})
@@ -84,7 +88,11 @@ export default function AdminUsers() {
       toast('Store must keep at least one Super Admin', 'warn'); return
     }
     updateUser(a.id, { adminRole: role })
-    addLog('admin.role_change', `${a.email} role → ${roleLabelOf(role)}`)
+    addLog('admin.role_change', `${a.email} role → ${roleLabelOf(role)}`, {
+      target: a.email,
+      severity: 'warning',
+      changes: [{ field: 'Role', from: roleLabelOf(a.adminRole ?? 'super_admin'), to: roleLabelOf(role) }],
+    })
     toast(`${a.email} is now ${roleLabelOf(role)}`)
   }
 
@@ -95,13 +103,17 @@ export default function AdminUsers() {
     }
     const next = a.adminStatus === 'suspended' ? 'active' : 'suspended'
     updateUser(a.id, { adminStatus: next })
-    addLog(next === 'suspended' ? 'admin.suspend' : 'admin.reactivate', `${a.email} ${next}`)
+    addLog(next === 'suspended' ? 'admin.suspend' : 'admin.reactivate', `${a.email} ${next}`, {
+      target: a.email,
+      severity: next === 'suspended' ? 'critical' : 'success',
+      changes: [{ field: 'Account status', from: next === 'suspended' ? 'active' : 'suspended', to: next }],
+    })
     toast(next === 'suspended' ? `${a.name} suspended` : `${a.name} reactivated`)
   }
 
   const removeAdmin = (a: User) => {
     deleteUser(a.id)
-    addLog('admin.remove', `Removed admin ${a.email}`)
+    addLog('admin.remove', `Removed admin ${a.email} — members reassigned, access revoked`, { target: a.email, severity: 'critical' })
     toast(`${a.name} removed from the team`)
   }
 
@@ -121,7 +133,11 @@ export default function AdminUsers() {
     const current = permissions[role] ?? []
     const next = current.includes(section) ? current.filter((s) => s !== section) : [...current, section]
     updateRolePermissions(role, next)
-    addLog('permissions.update', `${roleLabelOf(role)} ${current.includes(section) ? 'lost' : 'gained'} access to ${SECTION_LABELS[section]}`)
+    addLog('permissions.update', `${roleLabelOf(role)} ${current.includes(section) ? 'lost' : 'gained'} access to ${SECTION_LABELS[section]}`, {
+      target: roleLabelOf(role),
+      severity: 'warning',
+      changes: [{ field: SECTION_LABELS[section], from: current.includes(section) ? 'Allowed' : 'Locked', to: current.includes(section) ? 'Locked' : 'Allowed' }],
+    })
   }
 
   const sectionsOf = (roleId: string): AdminSection[] => {
@@ -133,7 +149,11 @@ export default function AdminUsers() {
   const saveRole = () => {
     if (!editingRole!.label.trim()) { toast('Role name is required', 'warn'); return }
     saveCustomRole(editingRole!)
-    addLog('role.save', `Custom role “${editingRole!.label}” with ${editingRole!.permissions.length} sections`)
+    addLog('role.save', `Custom role “${editingRole!.label}” with ${editingRole!.permissions.length} sections`, {
+      target: editingRole!.label,
+      severity: isNewRole ? 'success' : 'info',
+      meta: { sections: editingRole!.permissions.length },
+    })
     toast(isNewRole ? `Custom role “${editingRole!.label}” created` : 'Custom role updated')
     setEditingRole(null)
   }
@@ -141,7 +161,7 @@ export default function AdminUsers() {
   const confirmDeleteRole = () => {
     if (!confirmingRole) return
     deleteCustomRole(confirmingRole.id)
-    addLog('role.delete', `Custom role “${confirmingRole.label}” removed — members reassigned to Viewer`)
+    addLog('role.delete', `Custom role “${confirmingRole.label}” removed — members reassigned to Viewer`, { target: confirmingRole.label, severity: 'critical' })
     toast(`Role “${confirmingRole.label}” removed`)
     setConfirmingRole(null)
   }
@@ -431,7 +451,7 @@ export default function AdminUsers() {
       <ConfirmDialog
         open={confirmingReset}
         onClose={() => setConfirmingReset(false)}
-        onConfirm={() => { resetPermissions(); addLog('permissions.reset', 'Permission matrix restored to Phase-4 defaults'); toast('Permission matrix reset to defaults'); setConfirmingReset(false) }}
+        onConfirm={() => { resetPermissions(); addLog('permissions.reset', 'Permission matrix restored to Phase-4 defaults — custom grants discarded', { target: 'Permission matrix', severity: 'critical' }); toast('Permission matrix reset to defaults'); setConfirmingReset(false) }}
         title="Reset all permissions?"
         message="Every built-in role returns to its default section set. Custom roles are not affected."
         confirmLabel="Reset permissions"

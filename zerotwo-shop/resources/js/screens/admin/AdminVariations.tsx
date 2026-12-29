@@ -12,8 +12,20 @@ export default function AdminVariations() {
   const dirty = JSON.stringify(form) !== JSON.stringify(settings)
 
   const save = () => {
+    const PRICE_FIELDS: [keyof typeof form, string][] = [
+      ['surchargeXXL', 'XXL surcharge (৳)'], ['surchargeXXXL', 'XXXL surcharge (৳)'],
+      ['playerUpcharge', 'Player version upcharge (৳)'], ['customNameFee', 'Custom name fee (৳)'],
+      ['customNumberFee', 'Custom number fee (৳)'],
+    ]
+    const changes = PRICE_FIELDS
+      .filter(([k]) => form[k] !== settings[k])
+      .map(([k, label]) => ({ field: label, from: settings[k] as number, to: form[k] as number }))
     updateSettings(form)
-    addLog('settings.update', `XXL surcharge ৳${form.surchargeXXL}, XXXL surcharge ৳${form.surchargeXXXL}`)
+    addLog('settings.update', `XXL surcharge ৳${form.surchargeXXL}, XXXL surcharge ৳${form.surchargeXXXL}`, {
+      target: 'Size pricing',
+      severity: changes.some((c) => (c.to as number) > (c.from as number)) ? 'warning' : 'info',
+      changes,
+    })
     toast('Size pricing saved — storefront prices updated live')
   }
 

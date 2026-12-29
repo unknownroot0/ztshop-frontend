@@ -21,8 +21,21 @@ export default function AdminPayments() {
   const dirty = JSON.stringify(form) !== JSON.stringify(current)
 
   const save = () => {
+    const METHOD_KEYS: [keyof typeof form, string][] = [
+      ['codEnabled', 'Cash on delivery'], ['bkashEnabled', 'bKash'], ['nagadEnabled', 'Nagad'], ['cardEnabled', 'Card'],
+    ]
+    const changes = METHOD_KEYS
+      .filter(([k]) => form[k] !== settings[k])
+      .map(([k, label]) => ({ field: label, from: settings[k] ? 'On' : 'Off', to: form[k] ? 'On' : 'Off' }))
+    if (form.bkashMerchant !== settings.bkashMerchant) {
+      changes.push({ field: 'bKash merchant', from: settings.bkashMerchant, to: form.bkashMerchant })
+    }
     updateSettings(form)
-    addLog('payments.update', `COD:${form.codEnabled} bKash:${form.bkashEnabled} Nagad:${form.nagadEnabled} Card:${form.cardEnabled} — instructions updated`)
+    addLog('payments.update', `COD:${form.codEnabled} bKash:${form.bkashEnabled} Nagad:${form.nagadEnabled} Card:${form.cardEnabled} — instructions updated`, {
+      target: 'Payment methods',
+      severity: changes.some((c) => c.to === 'Off') ? 'warning' : 'info',
+      changes,
+    })
     toast('Payment methods saved — checkout options updated')
   }
 

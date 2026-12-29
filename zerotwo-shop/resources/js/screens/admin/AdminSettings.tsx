@@ -3,6 +3,11 @@ import { Save, RotateCcw, Store, Phone, Mail, PackageX } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { PageHead } from './ui'
 
+const SETTING_LABELS: Record<string, string> = {
+  storeName: 'Store name', supportPhone: 'Support phone',
+  supportEmail: 'Support email', lowStockThreshold: 'Low stock threshold',
+}
+
 export default function AdminSettings() {
   const { settings, updateSettings, toast, addLog } = useStore()
   const [form, setForm] = useState({
@@ -13,8 +18,11 @@ export default function AdminSettings() {
     || form.supportEmail !== settings.supportEmail || form.lowStockThreshold !== settings.lowStockThreshold
 
   const save = () => {
+    const changes = Object.keys(SETTING_LABELS)
+      .filter((k) => form[k as keyof typeof form] !== settings[k as keyof typeof settings])
+      .map((k) => ({ field: SETTING_LABELS[k], from: settings[k as keyof typeof settings] as string | number, to: form[k as keyof typeof form] as string | number }))
     updateSettings(form)
-    addLog('store.update', `Store settings saved (low stock = ${form.lowStockThreshold})`)
+    addLog('store.update', `Store settings saved (low stock = ${form.lowStockThreshold})`, { target: 'Store settings', severity: 'info', changes })
     toast('Store settings saved')
   }
 

@@ -36,8 +36,9 @@ export default function AdminBanners() {
 
   const save = () => {
     if (!editing!.title.trim()) { toast('Title is required', 'warn'); return }
+    const before = banners.find((b) => b.id === editing!.id)
     saveBanner(editing!)
-    addLog('banner.save', `${editing!.slot}: ${editing!.title.slice(0, 40)}`)
+    addLog('banner.save', `${editing!.slot}: ${editing!.title.slice(0, 40)}`, { target: `${editing!.slot} · ${editing!.title.slice(0, 40)}`, severity: before ? 'info' : 'success' })
     setEditing(null)
     toast(isNew ? 'Banner created' : 'Banner updated — live on storefront')
   }
@@ -45,7 +46,7 @@ export default function AdminBanners() {
   const confirmDelete = () => {
     if (!confirming) return
     deleteBanner(confirming.id)
-    addLog('banner.delete', `Deleted ${confirming.slot} banner`)
+    addLog('banner.delete', `Deleted ${confirming.slot} banner — “${confirming.title.slice(0, 40)}”`, { target: confirming.slot, severity: 'critical' })
     toast('Banner deleted')
     setConfirming(null)
   }
@@ -54,15 +55,16 @@ export default function AdminBanners() {
   const saveNav = () => {
     if (!editingNav!.label.trim() || !editingNav!.to.trim()) { toast('Label and link are required', 'warn'); return }
     const to = editingNav!.to.startsWith('/') ? editingNav!.to : '/' + editingNav!.to
+    const beforeNav = navLinks.find((n) => n.id === editingNav!.id)
     saveNavLink({ ...editingNav!, to })
-    addLog('nav.save', `${editingNav!.label} → ${to}`)
+    addLog('nav.save', `${editingNav!.label} → ${to}`, { target: editingNav!.label, severity: beforeNav ? 'info' : 'success' })
     setEditingNav(null)
     toast(isNewNav ? 'Navigation link added' : 'Navigation updated — live on storefront')
   }
   const confirmDeleteNav = () => {
     if (!confirmingNav) return
     deleteNavLink(confirmingNav.id)
-    addLog('nav.delete', `Removed nav link ${confirmingNav.label}`)
+    addLog('nav.delete', `Removed nav link ${confirmingNav.label}`, { target: confirmingNav.label, severity: 'critical' })
     toast('Navigation link removed')
     setConfirmingNav(null)
   }
@@ -70,15 +72,16 @@ export default function AdminBanners() {
   /* ---------- mottos (Phase 3 rotating motto collection) ---------- */
   const saveM = () => {
     if (!editingMotto!.text.trim()) { toast('Motto text is required', 'warn'); return }
+    const beforeM = mottos.find((m) => m.id === editingMotto!.id)
     saveMotto(editingMotto!)
-    addLog('motto.save', editingMotto!.text.slice(0, 50))
+    addLog('motto.save', editingMotto!.text.slice(0, 50), { target: editingMotto!.text.slice(0, 50), severity: beforeM ? 'info' : 'success' })
     setEditingMotto(null)
     toast(isNewMotto ? 'Motto added to the rotation' : 'Motto updated')
   }
   const confirmDeleteMotto = () => {
     if (!confirmingMotto) return
     deleteMotto(confirmingMotto.id)
-    addLog('motto.delete', confirmingMotto.text.slice(0, 50))
+    addLog('motto.delete', confirmingMotto.text.slice(0, 50), { target: confirmingMotto.text.slice(0, 50), severity: 'critical' })
     toast('Motto removed')
     setConfirmingMotto(null)
   }
@@ -155,7 +158,7 @@ export default function AdminBanners() {
                   <tr key={s.id} className={`border-b border-line/50 hover:bg-panel/50 ${s.active ? '' : 'opacity-50'}`}>
                     <TD className="num-font text-neutral-500">{i + 1}</TD>
                     <TD className="font-cond font-semibold uppercase tracking-wide text-white">{s.label}</TD>
-                    <TD><Toggle checked={s.active} onChange={(v) => { saveHomeSection({ ...s, active: v }); addLog('home.section', `${s.label} ${v ? 'shown' : 'hidden'}`) }} /></TD>
+                    <TD><Toggle checked={s.active} onChange={(v) => { saveHomeSection({ ...s, active: v }); addLog('home.section', `${s.label} ${v ? 'shown' : 'hidden'}`, { target: s.label, severity: 'info' }) }} /></TD>
                     <TD className="text-right">
                       <div className="flex justify-end gap-1.5">
                         <button onClick={() => moveHomeSection(s.id, -1)} disabled={i === 0} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-white disabled:opacity-30" aria-label="Move up"><ArrowUp size={13} /></button>
@@ -193,7 +196,7 @@ export default function AdminBanners() {
                     <TD className="num-font text-neutral-500">{i + 1}</TD>
                     <TD className="font-cond font-semibold uppercase tracking-wide text-white">{l.label}</TD>
                     <TD className="num-font text-xs text-neutral-400">{l.to}</TD>
-                    <TD><Toggle checked={l.active} onChange={(v) => { saveNavLink({ ...l, active: v }); addLog('nav.toggle', `${l.label} ${v ? 'shown' : 'hidden'}`) }} /></TD>
+                    <TD><Toggle checked={l.active} onChange={(v) => { saveNavLink({ ...l, active: v }); addLog('nav.toggle', `${l.label} ${v ? 'shown' : 'hidden'}`, { target: l.label, severity: 'info' }) }} /></TD>
                     <TD className="text-right">
                       <div className="flex justify-end gap-1.5">
                         <button onClick={() => moveNavLink(l.id, -1)} disabled={i === 0} className="grid h-8 w-8 place-items-center border border-line text-neutral-400 hover:text-white disabled:opacity-30" aria-label="Move up"><ArrowUp size={13} /></button>
@@ -230,7 +233,7 @@ export default function AdminBanners() {
               <div key={m.id} className={`card p-5 ${m.active ? '' : 'opacity-50'}`}>
                 <div className="flex items-start justify-between gap-4">
                   <p className="min-w-0 font-cond text-sm font-semibold uppercase tracking-wider text-white">“{m.text}”</p>
-                  <Toggle checked={m.active} onChange={(v) => { saveMotto({ ...m, active: v }); addLog('motto.toggle', m.text.slice(0, 40)) }} />
+                  <Toggle checked={m.active} onChange={(v) => { saveMotto({ ...m, active: v }); addLog('motto.toggle', m.text.slice(0, 40), { target: m.text.slice(0, 40), severity: 'info' }) }} />
                 </div>
                 <div className="mt-4 flex gap-2">
                   <button onClick={() => { setEditingMotto({ ...m }); setIsNewMotto(false) }} className="chip bg-white/5 text-neutral-300 hover:bg-white/15"><Pencil size={12} /> Edit</button>

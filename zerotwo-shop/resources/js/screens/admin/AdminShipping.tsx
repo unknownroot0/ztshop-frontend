@@ -3,7 +3,7 @@ import { Save, Truck, RotateCcw, Plus, Pencil, Trash2, Info } from 'lucide-react
 import { useStore } from '../../lib/store'
 import { bdt, uid } from '../../lib/utils'
 import { PageHead, TH, TD, TableWrap, Modal, Field, Toggle, ConfirmDialog, EmptyState } from './ui'
-import type { ShipZone } from '../../lib/types'
+import type { LogChange, ShipZone } from '../../lib/types'
 
 export default function AdminShipping() {
   const { settings, updateSettings, toast, addLog, shipZones, saveShipZone, deleteShipZone } = useStore()
@@ -14,15 +14,37 @@ export default function AdminShipping() {
   const [confirming, setConfirming] = useState<ShipZone | null>(null)
 
   const save = () => {
+    const changes: LogChange[] = []
+    if (flat.dhaka !== settings.shipDhaka) changes.push({ field: 'Dhaka fee (৳)', from: settings.shipDhaka, to: flat.dhaka })
+    if (flat.outside !== settings.shipOutside) changes.push({ field: 'Outside Dhaka fee (৳)', from: settings.shipOutside, to: flat.outside })
+    if (flat.free !== settings.freeShipOver) changes.push({ field: 'Free shipping over (৳)', from: settings.freeShipOver, to: flat.free })
     updateSettings({ shipDhaka: flat.dhaka, shipOutside: flat.outside, freeShipOver: flat.free })
-    addLog('shipping.update', `Dhaka ৳${flat.dhaka}, outside ৳${flat.outside}, free over ৳${flat.free}`)
+    addLog('shipping.update', `Dhaka ৳${flat.dhaka}, outside ৳${flat.outside}, free over ৳${flat.free}`, {
+      target: 'Flat rates',
+      severity: changes.some((c) => (c.to as number) > (c.from as number)) ? 'warning' : 'info',
+      changes,
+    })
     toast('Shipping rates saved — checkout updated')
   }
 
   const saveZone = () => {
     if (!editing!.zone.trim()) { toast('Zone name is required', 'warn'); return }
+    const before = shipZones.find((z) => z.id === editing!.id)
+    const changes: LogChange[] = []
+    if (before) {
+      if (before.zone !== editing!.zone) changes.push({ field: 'Zone', from: before.zone, to: editing!.zone })
+      if (before.fee !== editing!.fee) changes.push({ field: 'Fee (৳)', from: before.fee, to: editing!.fee })
+      if (before.time !== editing!.time) changes.push({ field: 'Delivery time', from: before.time, to: editing!.time })
+      if (before.areas !== editing!.areas) changes.push({ field: 'Areas', from: before.areas, to: editing!.areas })
+      if (before.courier !== editing!.courier) changes.push({ field: 'Courier', from: before.courier, to: editing!.courier })
+      if (before.active !== editing!.active) changes.push({ field: 'Active', from: before.active ? 'On' : 'Off', to: editing!.active ? 'On' : 'Off' })
+    }
     saveShipZone(editing!)
-    addLog('shipping.zone', `${editing!.zone} — ৳${editing!.fee}, ${editing!.time}`)
+    addLog('shipping.zone', `${editing!.zone} — ৳${editing!.fee}, ${editing!.time}`, {
+      target: editing!.zone,
+      severity: before ? 'info' : 'success',
+      changes,
+    })
     setEditing(null)
     toast(isNew ? 'Zone added — checkout lists it immediately' : 'Zone updated')
   }
@@ -30,7 +52,7 @@ export default function AdminShipping() {
   const confirmDelete = () => {
     if (!confirming) return
     deleteShipZone(confirming.id)
-    addLog('shipping.zone_delete', confirming.zone)
+    addLog('shipping.zone_delete', `Deleted zone ${confirming.zone}`, { target: confirming.zone, severity: 'critical' })
     toast('Zone removed from checkout')
     setConfirming(null)
   }

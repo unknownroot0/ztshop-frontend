@@ -29,6 +29,21 @@ function save<T>(key: string, value: T) {
   } catch { /* ignore */ }
 }
 
+/** Activity log 2.0 — admin section derived from the action prefix (extra.section overrides). */
+const LOG_ACTION_SECTIONS: [RegExp, AdminSection][] = [
+  [/^order/, 'orders'],
+  [/^product|^catalog/, 'products'],
+  [/^coupon/, 'coupons'],
+  [/^shipping/, 'shipping'],
+  [/^payments/, 'payments'],
+  [/^banner|^nav\.|^motto|^home/, 'banners'],
+  [/^settings|^store\.|^variations/, 'settings'],
+  [/^limits/, 'limits'],
+  [/^customer\./, 'customers'],
+  [/^admin\.|^user\.|^permissions\.|^role\./, 'users'],
+  [/^backup/, 'backups'],
+]
+
 export interface Toast { id: string; msg: string; kind: 'ok' | 'warn' | 'info' }
 
 interface Store {
@@ -131,7 +146,7 @@ interface Store {
   deleteShipZone: (id: string) => void
   // logs
   logs: LogEntry[]
-  addLog: (action: string, detail: string) => void
+  addLog: (action: string, detail: string, extra?: Partial<Omit<LogEntry, 'id' | 'ts' | 'user' | 'action' | 'detail'>>) => void
   clearLogs: () => void
   // login history (Phase 4)
   loginHistory: LoginEvent[]
@@ -299,10 +314,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     save(LS.products, map)
   }
   const upsertProduct = (p: Product) => {
-    persistProducts(products.some((x) => x.id === p.id) ? products.map((x) => (x.id === p.id ? p : x)) : [...products, p])
-    addLog(p ? 'product.update' : 'product.create', `${p.name}`)
+    const isNew = !products.some((x) => x.id === p.id)
+    persistProducts(isNew ? [...products, p] : products.map((x) => (x.id === p.id ? p : x)))
+    addLog(isNew ? 'product.create' : 'product.update', isNew ? `Created ${p.name}` : `Updated ${p.name}`, { target: p.name, severity: isNew ? 'success' : 'info' })
   }
   const deleteProduct = (id: string) => {
+    const gone = products.find((p) => p.id === id)
     persistProducts(products.filter((p) => p.id !== id))
     setProductLimits((prev) => {
       if (!prev[id]) return prev
@@ -310,12 +327,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       delete copy[id]
       return copy
     })
-    addLog('product.delete', id)
+    addLog('product.delete', `Deleted ${gone?.name ?? id}`, { target: gone?.name ?? id, severity: 'critical' })
   }
   const resetProducts = () => {
     localStorage.removeItem(LS.products)
     setProducts(PRODUCTS)
-    addLog('catalog.reset', 'Restored original demo catalog')
+    addLog('catalog.reset', 'Restored original demo catalog — all catalog edits discarded', { severity: 'critical' })
   }
   const productBySlugOrId = (key: string) => products.find((p) => p.slug === key || p.id === key)
 
@@ -342,7 +359,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setLimits(SEED_LIMITS)
     setProductLimits(SEED_PRODUCT_LIMITS)
     setCustomerLimits({})
-    addLog('limits.reset', 'Cart & purchase limits restored to demo defaults')
+    addLog('limits.reset', 'Cart & purchase limits restored to demo defaults', { severity: 'warning', target: 'Cart & purchase limits' })
   }
 
   // ---------- cart ----------
@@ -578,9 +595,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setShipZones((prev) => (prev.some((x) => x.id === z.id) ? prev.map((x) => (x.id === z.id ? z : x)) : [...prev, z]))
   const deleteShipZone = (id: string) => setShipZones((prev) => prev.filter((x) => x.id !== id))
 
-  // ---------- logs ----------
-  const addLog = (action: string, detail: string) =>
-    setLogs((prev) => [{ id: uid('l-'), ts: new Date().toISOString(), user: session?.email ?? 'admin@zerotwoshop.com', action, detail, ip: simIp() }, ...prev].slice(0, 200))
+  // ---------- logs (Activity log 2.0) ----------
+  // Auto-captures actor context (user, role, section, simulated IP) so call
+  // sites only pass what is specific to the action: `addLog(action, detail,
+  // { target, severity, changes, meta })`. Section derives from the action
+  // prefix. Old localStorage entries without the new fields keep rendering.
+  const addLog = (action: string, detail: string, extra?: Partial<Omit<LogEntry, 'id' | 'ts' | 'user' | 'action' | 'detail'>>) =>
+    setLogs((prev) => [{
+      id: uid('l-'),
+      ts: new Date().toISOString(),
+      user: session?.email ?? 'admin@zerotwoshop.com',
+      role: roleLabelOf(adminRole),
+      action,
+      detail,
+      section: LOG_ACTION_SECTIONS.find(([re]) => re.test(action))?.[1],
+      ip: simIp(),
+      ...extra,
+    }, ...prev].slice(0, 200))
   const clearLogs = () => setLogs([])
 
   // ---------- login history (Phase 4) ----------
@@ -616,7 +647,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     setBackupRuns((prev) => [run, ...prev].slice(0, 50))
     setBackupJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, lastRunAt: run.startedAt, lastResult: 'ok' } : j)))
-    addLog('backup.run', `${job.name} → ${dest.name} (${type}, ${size} MB)`)
+    addLog('backup.run', `${job.name} → ${dest.name} (${type}, ${size} MB)`, { target: job.name, severity: 'success', meta: { destination: dest.name, type, sizeMb: size, scope: job.scope } })
   }
   const updateBackupLimits = (patch: Partial<BackupLimits>) => setBackupLimits((prev) => ({ ...prev, ...patch }))
 

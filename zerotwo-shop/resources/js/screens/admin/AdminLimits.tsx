@@ -4,7 +4,7 @@ import { useStore } from '../../lib/store'
 import { cx } from '../../lib/utils'
 import { PageHead, TH, TD, TableWrap, Toggle, ConfirmDialog, EmptyState, EmptyRow } from './ui'
 import { SEED_LIMITS } from '../../lib/data'
-import type { PurchaseLimitsConfig, ProductLimit, CustomerLimitOverride, CustomerGroup } from '../../lib/types'
+import type { PurchaseLimitsConfig, ProductLimit, CustomerLimitOverride, CustomerGroup, LogChange } from '../../lib/types'
 
 const GROUPS: { id: CustomerGroup; label: string; desc: string }[] = [
   { id: 'retail', label: 'Retail', desc: 'Everyday shoppers — default segment.' },
@@ -55,8 +55,22 @@ export default function AdminLimits() {
   const discard = () => setForm(JSON.parse(JSON.stringify(limits)))
 
   const save = () => {
+    const fmt = (v: number | null) => (v == null ? '∞' : String(v))
+    const changes: LogChange[] = []
+    if (form.enabled !== limits.enabled) changes.push({ field: 'Limits enforced', from: limits.enabled ? 'On' : 'Off', to: form.enabled ? 'On' : 'Off' })
+    if (form.appliesTo !== limits.appliesTo) changes.push({ field: 'Applies to', from: limits.appliesTo, to: form.appliesTo })
+    if (form.maxDistinctProducts !== limits.maxDistinctProducts) changes.push({ field: 'Max distinct products', from: fmt(limits.maxDistinctProducts), to: fmt(form.maxDistinctProducts) })
+    if (form.maxTotalUnits !== limits.maxTotalUnits) changes.push({ field: 'Max total units', from: fmt(limits.maxTotalUnits), to: fmt(form.maxTotalUnits) })
+    if (form.maxCartValue !== limits.maxCartValue) changes.push({ field: 'Max cart value (৳)', from: fmt(limits.maxCartValue), to: fmt(form.maxCartValue) })
+    if (form.minCartQty !== limits.minCartQty) changes.push({ field: 'Min cart qty', from: fmt(limits.minCartQty), to: fmt(form.minCartQty) })
+    if (form.guestCheckoutEnabled !== limits.guestCheckoutEnabled) changes.push({ field: 'Guest checkout', from: limits.guestCheckoutEnabled ? 'On' : 'Off', to: form.guestCheckoutEnabled ? 'On' : 'Off' })
+    if (form.guestMaxCartValue !== limits.guestMaxCartValue) changes.push({ field: 'Guest max cart value (৳)', from: fmt(limits.guestMaxCartValue), to: fmt(form.guestMaxCartValue) })
     updateLimits(form)
-    addLog('limits.update', `Global cart limits saved (max ${form.maxDistinctProducts ?? '∞'} products · max ${form.maxTotalUnits ?? '∞'} units · applies to ${form.appliesTo})`)
+    addLog('limits.update', `Global cart limits saved (max ${form.maxDistinctProducts ?? '∞'} products · max ${form.maxTotalUnits ?? '∞'} units · applies to ${form.appliesTo})`, {
+      target: 'Global cart limits',
+      severity: 'warning',
+      changes,
+    })
     toast('Limits saved — configuration is live for the storefront')
   }
 
@@ -76,14 +90,14 @@ export default function AdminLimits() {
   const addProductLimit = (productId: string) => {
     const p = products.find((x) => x.id === productId)
     setProductLimit(productId, { ...PRODUCT_LIMIT_DEFAULT })
-    addLog('limits.product', `Per-product quantity limits enabled for ${p?.name ?? productId}`)
+    addLog('limits.product', `Per-product quantity limits enabled for ${p?.name ?? productId}`, { target: p?.name ?? productId, severity: 'warning', meta: { minQty: PRODUCT_LIMIT_DEFAULT.min } })
     toast(`Product limits added for ${p?.name ?? 'product'}`)
   }
 
   const removeProductLimit = (productId: string) => {
     const p = products.find((x) => x.id === productId)
     setProductLimit(productId, null)
-    addLog('limits.product', `Per-product limits removed for ${p?.name ?? productId} — global defaults apply again`)
+    addLog('limits.product', `Per-product limits removed for ${p?.name ?? productId} — global defaults apply again`, { target: p?.name ?? productId, severity: 'info' })
     toast(`${p?.name ?? 'Product'} now follows global defaults`)
   }
 
@@ -96,19 +110,24 @@ export default function AdminLimits() {
   const addCustomerLimit = (id: string, name: string) => {
     const o: CustomerLimitOverride = { enabled: true, maxTotalUnits: null, maxCartValue: null }
     setCustomerLimit(id, o)
-    addLog('limits.customer', `Purchase limit override added for ${name}`)
+    addLog('limits.customer', `Purchase limit override added for ${name}`, { target: name, severity: 'warning' })
     toast(`Limit override added for ${name}`)
   }
 
   const removeCustomerLimit = (id: string, name: string) => {
     setCustomerLimit(id, null)
-    addLog('limits.customer', `Purchase limit override removed for ${name}`)
+    addLog('limits.customer', `Purchase limit override removed for ${name}`, { target: name, severity: 'info' })
     toast(`${name} now follows group/global limits`)
   }
 
   const setGroupOf = (id: string, name: string, group: CustomerGroup) => {
+    const before = users.find((u) => u.id === id)?.group
     updateUser(id, { group })
-    addLog('customer.group', `${name} moved to ${group} segment`)
+    addLog('customer.group', `${name} moved to ${group} segment`, {
+      target: name,
+      severity: 'info',
+      changes: [{ field: 'Segment', from: before ?? 'retail', to: group }],
+    })
     toast(`${name} → ${group}`)
   }
 

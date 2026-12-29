@@ -66,9 +66,10 @@ export const TD = ({ children, className, colSpan }: { children?: React.ReactNod
   <td colSpan={colSpan} className={cx('px-4 py-3 text-sm text-neutral-300', className)}>{children}</td>
 )
 
-export function TableWrap({ children }: { children: React.ReactNode }) {
+export function TableWrap({ children, sticky }: { children: React.ReactNode; sticky?: boolean }) {
   return (
-    <div className="card overflow-x-auto">
+    /* Phase 3 — `sticky` pins the header row while the table body scrolls inside the card */
+    <div className={cx('card overflow-x-auto', sticky && 'table-sticky')}>
       <table className="w-full min-w-[640px] border-collapse">{children}</table>
     </div>
   )

@@ -3,7 +3,7 @@ import { NavLink, Link, Navigate, useLocation, DocumentTitle } from '../../lib/r
 import {
   LayoutDashboard, Package, Shapes, SlidersVertical, Boxes, ShoppingCart, Users, TicketPercent,
   Image, Star, Mail, Truck, CreditCard, Settings, UserCog, ScrollText, LogOut, Store as StoreIcon,
-  ChevronRight, ShieldAlert, Lock, Gauge, DatabaseBackup,
+  ChevronRight, ShieldAlert, Lock, Gauge, DatabaseBackup, Search,
 } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { cx } from '../../lib/utils'
@@ -11,6 +11,7 @@ import { SECTION_LABELS } from '../../lib/data'
 import type { AdminSection } from '../../lib/types'
 import Toasts from '../../components/Toasts'
 import { PageHead } from './ui'
+import QuickJump from './QuickJump'
 
 const NAV: { to: string; end?: boolean; label: string; icon: React.ElementType; section: AdminSection }[] = [
   { to: '/admin', end: true, label: 'Overview', icon: LayoutDashboard, section: 'overview' },
@@ -119,6 +120,7 @@ function AccessDenied({ section }: { section: AdminSection }) {
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { session, logout, toast, adminRole, canAccess, updateUser, addLog, roleLabelOf, customRoles } = useStore()
   const location = useLocation()
+  const [jumpOpen, setJumpOpen] = useState(false)
 
   if (!session) return <><DocumentTitle /><AdminLogin /></>
   if (session.role !== 'admin') return <Navigate to="/" replace />
@@ -230,6 +232,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             {current && current.to !== '/admin' && (<><ChevronRight size={13} /><span className="text-white">{current.label}</span></>)}
           </div>
           <div className="flex items-center gap-3 max-lg:gap-2">
+            <button
+              onClick={() => setJumpOpen(true)}
+              title="Quick jump — sections, orders, products (⌘K / Ctrl-K)"
+              className="grid h-8 w-8 place-items-center border border-line text-neutral-400 transition-colors hover:border-zred hover:text-white"
+            >
+              <Search size={14} />
+            </button>
             <span className="chip bg-emerald-500/15 text-emerald-400 max-lg:hidden"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot" /> Live demo</span>
             <select
               value={adminRole}
@@ -250,6 +259,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           ZERO TWO SHOP admin prototype · all data is demonstration data stored in your browser.
         </footer>
       </div>
+      <QuickJump
+        sections={allowedNav.map((n) => ({ to: n.to, label: n.label, icon: n.icon }))}
+        open={jumpOpen}
+        setOpen={setJumpOpen}
+      />
       <Toasts />
     </div>
   )
