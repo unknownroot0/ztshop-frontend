@@ -289,48 +289,46 @@ user-visible; **larger** = needs a new component or interaction model.
 ### Phase 1 — Storefront quick wins
 
 All zero-risk, immediately visible fixes; no data-model changes.
+**Shipped in `46cbc53`** — all 10 items implemented and verified in-browser
+(360px mobile + desktop: no horizontal overflow, coupon persists across
+navigation, auto BACK-view confirmed, scroll reset confirmed).
 
 Shop & product:
 
-- [ ] **Mobile wishlist entry point** (quick win) — the heart icon is
+- [x] **Mobile wishlist entry point** (quick win) — the heart icon is
   `hidden sm:grid` and the mobile drawer has no wishlist link, so screens
   under 640px have no path to the wishlist at all. Always show the icon and
-  add a drawer link.
-- [ ] **Auto-switch to the BACK view on customization** (quick win) — typing a
-  custom name/number currently only shows the hint "switch to the BACK view
-  above"; `ProductDetail` should call `setView('back')` in the onChange
-  handlers instead of asking the user to do it.
-- [ ] **Scroll-to-top on pagination & filter changes in Shop** (quick win) —
-  there is no `scrollTo` in the router or Shop today, so opening page 2 or
-  applying a team/size filter leaves the viewport stuck mid-grid. Reset
-  scroll when `page` or any filter param changes.
-- [ ] **Bulletproof national flags** (quick win) — flag emoji in the National
-  section render as two-letter text ("AR", "BR") on Windows / older Android;
-  replace with small CSS dot flags or two-letter country codes.
+  add a drawer link. *(icon now always visible; header icons compact at
+  360px; drawer link added)*
+- [x] **Auto-switch to the BACK view on customization** (quick win) — typing a
+  custom name/number now calls `setView('back')` automatically; hint text
+  updated.
+- [x] **Scroll-to-top on pagination & filter changes in Shop** (quick win) —
+  Shop resets the viewport whenever any query param changes.
+- [x] **Bulletproof national flags** (quick win) — emoji replaced with
+  per-nation CSS gradient flags (Argentina, Brazil, Portugal, France,
+  Germany, Bangladesh).
 
 Cart & pricing trust:
 
-- [ ] **Coupon survives navigation** (quick win) — the applied coupon lives in
-  `useState` inside `Cart`, so browsing to a product and coming back loses it
-  (checkout keeps it via `?coupon=`). Move applied-coupon state into the
-  shared store like the rest of the cart state.
-- [ ] **Confirm before "Clear cart"** (quick win) — one tap currently wipes a
-  customized-print cart with no undo; add a confirm step or an undo toast.
-- [ ] **Related products show discounted prices** (quick win) — the
-  "Complete the Look" strip on ProductDetail renders `basePrice` directly,
-  ignoring `discountPct`, while ProductCard shows the sale price; reuse the
-  same price logic for consistency.
+- [x] **Coupon survives navigation** (quick win) — applied coupon moved into
+  the store (`zt_coupon`, localStorage-backed); Checkout consumes it,
+  re-validates the minimum order on mount and drops the coupon after the
+  order is placed. `?coupon=` deep links still work.
+- [x] **Confirm before "Clear cart"** (quick win) — confirm dialog added;
+  clearing the cart also drops the applied coupon.
+- [x] **Related products show discounted prices** (quick win) — "Complete the
+  Look" strip uses `discountedBase()` with a struck-through list price.
 
 Page chrome:
 
-- [ ] **Per-page browser tab titles** (quick win) — no `document.title` update
-  exists anywhere; set `"{Page} — ZERO TWO SHOP"` per route in the router
-  compatibility layer.
-- [ ] **Back-to-top button** (quick win) — the homepage is ~9 sections tall
-  with no way back up except manual scrolling.
-- [ ] **Honest flash-sale chip** (quick win) — "Flash sale ends in …" ticks
-  forever even when the Featured tab has no discounted items; render the
-  countdown only when at least one sale product exists.
+- [x] **Per-page browser tab titles** (quick win) — `<DocumentTitle>` route
+  map in the router layer + `setPageTitle()` overrides for product and
+  invoice pages; Inertia's own title callback removed so it can't override.
+- [x] **Back-to-top button** (quick win) — *(already present in SiteLayout;
+  verified working: fades in after 600px, smooth-scrolls to top)*
+- [x] **Honest flash-sale chip** (quick win) — countdown renders only while
+  at least one product has `discountPct > 0`.
 
 ### Phase 2 — Conversion & checkout UX
 
