@@ -1,4 +1,4 @@
-import {  useMemo, useState, useEffect  } from 'react'
+import {  useMemo, useState, useEffect, useRef  } from 'react'
 import { Link, useParams, useSearchParams } from '../lib/router'
 import { SlidersHorizontal, X, ChevronRight } from 'lucide-react'
 import { useStore } from '../lib/store'
@@ -40,6 +40,15 @@ export default function Shop() {
     return () => clearTimeout(t)
   }, [localQ])
   useEffect(() => setLocalQ(q), [q])
+
+  /* Phase 1 — reset the viewport when the result set changes (page, size, team,
+     sort, price…). SiteLayout's ScrollToTop only fires on pathname changes, so
+     same-page query updates would otherwise leave the user stuck mid-grid. */
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return }
+    window.scrollTo({ top: 0 })
+  }, [sp])
 
   const cat = (category as Category | undefined)
   const catInfo = CATEGORIES.find((c) => c.id === cat)

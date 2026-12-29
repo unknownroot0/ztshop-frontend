@@ -12,18 +12,32 @@ const STEPS = ['Information', 'Shipping', 'Payment', 'Done']
 export default function Checkout() {
   const {
     cart, products, settings, cartSubtotal, placeOrder, validateCoupon, applyCouponUse, toast, session, clearCart,
+    appliedCoupon, applyCouponToCart, removeCoupon,
     limits, productLimits, customerLimits, orders, shipZones,
   } = useStore()
   const [sp] = useSearchParams()
   const nav = useNavigate()
 
   const [step, setStep] = useState(0)
-  const [coupon] = useState(() => {
+  /* Phase 1 — the coupon comes from the store (survives navigation); a ?coupon=
+     URL param still works as a deep link. On mount: a URL param is applied (and
+     validated), otherwise the persisted coupon is re-validated — it may no
+     longer meet its minimum order after cart changes. */
+  const coupon = appliedCoupon
+  useEffect(() => {
     const c = sp.get('coupon')
-    if (!c) return null
-    const r = validateCoupon(c, cartSubtotal)
-    return r.ok ? r.coupon! : null
-  })
+    if (c) {
+      const r = applyCouponToCart(c, cartSubtotal)
+      if (!r.ok) toast(r.error ?? 'Invalid code', 'warn')
+    } else if (appliedCoupon) {
+      const r = validateCoupon(appliedCoupon.code, cartSubtotal)
+      if (!r.ok) {
+        removeCoupon()
+        toast(`${appliedCoupon.code} removed — ${r.error ?? 'no longer valid'}`, 'warn')
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [form, setForm] = useState({
     name: session?.name ?? '',
     email: session?.email ?? '',
@@ -100,6 +114,8 @@ export default function Checkout() {
        panel renders from the order snapshot, so clearing here is safe and
        prevents accidental duplicate checkouts from a stale cart. */
     clearCart()
+    /* Phase 1 — one coupon per order: drop it once the order is placed. */
+    removeCoupon()
     setOrder(o)
     setStep(3)
   }

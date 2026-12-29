@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   Product, User, CartItem, Order, OrderItem, Coupon, Settings, Review, Banner, LogEntry, Address, Category, AdminRole, AdminSection,
+  AppliedCoupon,
   ProductLimit, CustomerLimitOverride, PurchaseLimitsConfig, NavLinkT, Motto, HomeSection, ShipZone,
   CustomRole, PermissionMatrix, LoginEvent, BackupDestination, BackupJob, BackupRun, BackupLimits,
 } from './types'
@@ -95,6 +96,10 @@ interface Store {
   deleteCoupon: (id: string) => void
   validateCoupon: (code: string, subtotal: number) => { ok: boolean; error?: string; coupon?: Coupon }
   applyCouponUse: (code: string) => void
+  /** Coupon applied to the active cart — lives in the store so it survives navigation/reload. */
+  appliedCoupon: AppliedCoupon | null
+  applyCouponToCart: (code: string, subtotal: number) => { ok: boolean; error?: string; coupon?: Coupon }
+  removeCoupon: () => void
   // reviews
   reviews: Review[]
   allReviews: Review[]
@@ -166,6 +171,7 @@ const LS = {
   navLinks: 'zt_nav', mottos: 'zt_mottos', homeSections: 'zt_home_sections', shipZones: 'zt_ship_zones',
   permissions: 'zt_permissions', customRoles: 'zt_roles', loginHistory: 'zt_login_history',
   backupDestinations: 'zt_backup_dests', backupJobs: 'zt_backup_jobs', backupRuns: 'zt_backup_runs', backupLimits: 'zt_backup_limits',
+  coupon: 'zt_coupon',
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
@@ -196,6 +202,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [sessionId, setSessionId] = useState<string | null>(() => load(LS.session, null))
   const [orders, setOrders] = useState<Order[]>(() => load(LS.orders, SEED_ORDERS))
   const [coupons, setCoupons] = useState<Coupon[]>(() => load(LS.coupons, SEED_COUPONS))
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(() => load(LS.coupon, null))
   const [reviews, setReviews] = useState<Review[]>(() => load(LS.reviews, SEED_REVIEWS))
   const [reviewsHidden, setReviewsHidden] = useState<string[]>(() => load(LS.reviewsHidden, []))
   const [newsletter, setNewsletter] = useState<{ id: string; email: string; ts: string }[]>(() =>
@@ -232,6 +239,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => save(LS.session, sessionId), [sessionId])
   useEffect(() => save(LS.orders, orders), [orders])
   useEffect(() => save(LS.coupons, coupons), [coupons])
+  useEffect(() => save(LS.coupon, appliedCoupon), [appliedCoupon])
   useEffect(() => save(LS.reviews, reviews), [reviews])
   useEffect(() => save(LS.reviewsHidden, reviewsHidden), [reviewsHidden])
   useEffect(() => save(LS.newsletter, newsletter), [newsletter])
@@ -506,6 +514,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }
   const applyCouponUse = (code: string) =>
     setCoupons((prev) => prev.map((x) => (x.code === code ? { ...x, uses: x.uses + 1 } : x)))
+  /* § Phase 1 — the applied coupon lives in the store (localStorage-backed) so it
+     survives navigation and reloads; Cart/Checkout just render from it. */
+  const applyCouponToCart = (code: string, subtotal: number) => {
+    const r = validateCoupon(code, subtotal)
+    if (r.ok && r.coupon) setAppliedCoupon({ code: r.coupon.code, kind: r.coupon.kind, value: r.coupon.value })
+    return r
+  }
+  const removeCoupon = () => setAppliedCoupon(null)
 
   // ---------- reviews ----------
   const addReview = (r: Omit<Review, 'id' | 'date'>) =>
@@ -649,6 +665,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     permissions, updateRolePermissions, resetPermissions, customRoles, saveCustomRole, deleteCustomRole, roleLabelOf,
     orders, placeOrder, setOrderStatus, editOrder,
     coupons, saveCoupon, deleteCoupon, validateCoupon, applyCouponUse,
+    appliedCoupon, applyCouponToCart, removeCoupon,
     reviews: reviews.filter((r) => !reviewsHidden.includes(r.id)),
     allReviews: reviews,
     hiddenReviewIds: reviewsHidden,

@@ -107,6 +107,9 @@ function Featured() {
   const list = products.filter((p) =>
     tab === 'featured' ? p.featured : tab === 'trending' ? p.trending : p.badge === 'NEW',
   ).slice(0, 8)
+  /* Phase 1 — the flash-sale countdown only makes sense while something is
+     actually on sale; hide the chip on catalogs without discounts. */
+  const hasSale = products.some((p) => (p.discountPct ?? 0) > 0)
   const ref = useReveal<HTMLElement>()
 
   return (
@@ -118,9 +121,11 @@ function Featured() {
             <h2 className="h-display mt-3 text-4xl md:text-6xl">Featured & <span className="text-zred">Trending</span></h2>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <span className="flash-chip chip border border-zred/50 bg-zred/10 text-zred">
-              <Zap size={12} /> Flash sale ends in <span className="num-font tabular ml-1 text-white">{countdown}</span>
-            </span>
+            {hasSale && (
+              <span className="flash-chip chip border border-zred/50 bg-zred/10 text-zred">
+                <Zap size={12} /> Flash sale ends in <span className="num-font tabular ml-1 text-white">{countdown}</span>
+              </span>
+            )}
             <div className="flex border border-line">
               {(['featured', 'trending', 'new'] as const).map((t) => (
                 <button key={t} onClick={() => setTab(t)}
@@ -143,8 +148,15 @@ function Featured() {
 function National() {
   const { products } = useStore()
   const nat = products.filter((p) => p.category === 'national')
+  /* CSS flags render identically on every OS — flag emoji show as two-letter
+     text on Windows / older Android (Phase 1). */
   const flags: Record<string, string> = {
-    Argentina: '🇦🇷', Brazil: '🇧🇷', Portugal: '🇵🇹', France: '🇫🇷', Germany: '🇩🇪', Bangladesh: '🇧🇩',
+    Argentina: 'linear-gradient(180deg,#74ACDF 0% 33%,#ffffff 33% 66%,#74ACDF 66% 100%)',
+    Brazil: 'radial-gradient(circle at 50% 42%,#012169 0% 10%,#FFDF00 10% 34%,#009C3B 34% 100%)',
+    Portugal: 'linear-gradient(90deg,#046A38 0% 40%,#DA291C 40% 100%)',
+    France: 'linear-gradient(90deg,#0055A4 0% 33%,#ffffff 33% 66%,#EF4135 66% 100%)',
+    Germany: 'linear-gradient(180deg,#1a1a1a 0% 33%,#DD0000 33% 66%,#FFCE00 66% 100%)',
+    Bangladesh: 'radial-gradient(circle at 45% 50%,#F42A41 0% 30%,#006A4E 30% 100%)',
   }
   const ref = useReveal<HTMLElement>()
   return (
@@ -161,7 +173,12 @@ function National() {
               <Link key={p.id} to={`/product/${p.slug}`} className="group/n card flex flex-col items-center p-3 transition-all hover:border-zred/50">
                 <span className="h-16 w-14 transition-transform group-hover/n:scale-110"><ProductVisual product={p} className="h-full w-full" /></span>
                 <span className="mt-2 font-cond text-[10px] font-semibold uppercase tracking-wider text-neutral-300">{p.team}</span>
-                <span className="text-[10px]">{flags[p.team]}</span>
+                <span
+                  title={p.team}
+                  aria-hidden
+                  className="mt-1 inline-block h-3 w-5 rounded-[2px] border border-white/25 shadow-sm"
+                  style={{ background: flags[p.team] ?? '#262626' }}
+                />
               </Link>
             ))}
           </div>

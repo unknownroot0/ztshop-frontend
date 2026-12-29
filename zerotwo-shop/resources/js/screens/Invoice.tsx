@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Link, useParams } from '../lib/router'
+import { useEffect, useMemo } from 'react'
+import { Link, useParams, setPageTitle } from '../lib/router'
 import { FileText, Printer, ArrowLeft } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt, formatDateTime } from '../lib/utils'
@@ -10,6 +10,11 @@ export default function Invoice() {
   const params = useParams<{ id?: string }>()
   const id = params.id ?? ''
   const order = useMemo(() => orders.find((o) => o.id === id), [orders, id])
+
+  /* Phase 1 — dynamic tab title with the invoice number. */
+  useEffect(() => {
+    if (order) setPageTitle(`Invoice ${order.invoiceNo ?? order.id} — ZERO TWO SHOP`)
+  }, [order?.id, order?.invoiceNo])
 
   if (!order) {
     return (

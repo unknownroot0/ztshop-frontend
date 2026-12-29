@@ -14,8 +14,10 @@ const PAGES = import.meta.glob('./Pages/**/*.tsx') as unknown as Record<
 >
 
 createInertiaApp({
-  title: (title) =>
-    title ? `${title} · ZERO TWO SHOP` : 'ZERO TWO SHOP — Premium Football Jerseys Bangladesh',
+  /* Phase 1 — document titles are owned by <DocumentTitle> in the router layer
+     (route map + per-page overrides via setPageTitle). Inertia's own `title`
+     callback would run after it on every visit and override those, so it is
+     intentionally omitted; the blade layout provides the pre-hydration title. */
   resolve: (name) => {
     const page = PAGES[`./Pages/${name}.tsx`]
     if (!page) {

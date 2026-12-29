@@ -152,8 +152,8 @@ export default function Header() {
   return (
     <>
       <header className={cx('sticky top-0 z-50 border-b border-line bg-ink/90 backdrop-blur-xl transition-shadow', scrolled && 'shadow-[0_10px_40px_-18px_rgba(0,0,0,0.9)]')}>
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 md:px-6">
-          <button className="grid h-10 w-10 place-items-center border border-line lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 md:px-6 lg:gap-6">
+          <button className="grid h-9 w-9 place-items-center border border-line lg:hidden lg:h-10 lg:w-10" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             <Menu size={20} />
           </button>
 
@@ -184,17 +184,17 @@ export default function Header() {
           </nav>
 
           <div className="ml-auto flex items-center gap-1">
-            <button onClick={() => setSearchOpen(true)} className="grid h-10 w-10 place-items-center text-neutral-300 transition-colors hover:text-zred" aria-label="Search">
+            <button onClick={() => setSearchOpen(true)} className="grid h-9 w-9 place-items-center text-neutral-300 transition-colors hover:text-zred lg:h-10 lg:w-10" aria-label="Search">
               <Search size={19} />
             </button>
-            <Link to="/wishlist" className="relative hidden h-10 w-10 place-items-center text-neutral-300 transition-colors hover:text-zred sm:grid" aria-label="Wishlist">
+            <Link to="/wishlist" className="relative grid h-9 w-9 place-items-center text-neutral-300 transition-colors hover:text-zred lg:h-10 lg:w-10" aria-label="Wishlist">
               <Heart size={19} />
               {wishlist.length > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-zred px-1 text-[10px] font-bold">{wishlist.length}</span>}
             </Link>
-            <Link to={session ? (session.role === 'admin' ? '/admin' : '/account') : '/login'} className="grid h-10 w-10 place-items-center text-neutral-300 transition-colors hover:text-zred" aria-label="Account">
+            <Link to={session ? (session.role === 'admin' ? '/admin' : '/account') : '/login'} className="grid h-9 w-9 place-items-center text-neutral-300 transition-colors hover:text-zred lg:h-10 lg:w-10" aria-label="Account">
               <User size={19} />
             </Link>
-            <Link to="/cart" className="relative grid h-10 w-10 place-items-center text-neutral-300 transition-colors hover:text-zred" aria-label="Cart">
+            <Link to="/cart" className="relative grid h-9 w-9 place-items-center text-neutral-300 transition-colors hover:text-zred lg:h-10 lg:w-10" aria-label="Cart">
               <ShoppingBag size={19} />
               {cartCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-zred px-1 text-[10px] font-bold">{cartCount}</span>}
             </Link>
@@ -213,7 +213,7 @@ export default function Header() {
             <button onClick={() => setMobileOpen(false)} className="grid h-10 w-10 place-items-center border border-line"><X size={18} /></button>
           </div>
           <nav className="flex-1 overflow-y-auto p-4">
-            {[...NAV, { to: '/shop', label: 'All Products' }].map((item) => (
+            {[...NAV, { to: '/shop', label: 'All Products' }, { to: '/wishlist', label: 'Wishlist' }].map((item) => (
               <Link key={item.to + item.label} to={item.to} onClick={() => setMobileOpen(false)} className="flex items-center justify-between border-b border-line py-3.5 font-cond text-base font-semibold uppercase tracking-wider text-neutral-200 hover:text-zred">
                 {item.label} <span className="text-zred">→</span>
               </Link>

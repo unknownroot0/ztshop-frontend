@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { NavLink, Link, Navigate, useLocation } from '../../lib/router'
+import { NavLink, Link, Navigate, useLocation, DocumentTitle } from '../../lib/router'
 import {
   LayoutDashboard, Package, Shapes, SlidersVertical, Boxes, ShoppingCart, Users, TicketPercent,
   Image, Star, Mail, Truck, CreditCard, Settings, UserCog, ScrollText, LogOut, Store as StoreIcon,
@@ -120,11 +120,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { session, logout, toast, adminRole, canAccess, updateUser, addLog, roleLabelOf, customRoles } = useStore()
   const location = useLocation()
 
-  if (!session) return <AdminLogin />
+  if (!session) return <><DocumentTitle /><AdminLogin /></>
   if (session.role !== 'admin') return <Navigate to="/" replace />
   if (session.adminStatus === 'suspended') {
     return (
       <div className="grid min-h-screen place-items-center bg-ink px-4 text-center">
+        <DocumentTitle />
         <div className="max-w-md">
           <span className="mx-auto grid h-16 w-16 place-items-center border border-red-500/40 bg-red-500/10 text-red-400"><ShieldAlert size={30} /></span>
           <h1 className="h-display mt-6 text-4xl">Account <span className="text-zred">Suspended</span></h1>
@@ -162,6 +163,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="flex min-h-screen bg-ink">
+      <DocumentTitle />
       {/* sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r border-line bg-charcoal max-lg:hidden">
         <Link to="/admin" className="flex items-center gap-2.5 border-b border-line px-5 py-4">

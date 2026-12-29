@@ -177,6 +177,13 @@ export interface Coupon {
   uses: number
 }
 
+/** Coupon snapshot applied to the active cart — persists across navigation and reloads. */
+export interface AppliedCoupon {
+  code: string
+  kind: Coupon['kind']
+  value: number
+}
+
 export interface Settings {
   surchargeXXL: number
   surchargeXXXL: number

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { useLocation } from '../lib/router'
+import { useLocation, DocumentTitle } from '../lib/router'
 import { ArrowUp } from 'lucide-react'
 import Header, { AnnouncementBar } from './Header'
 import Footer from './Footer'
@@ -38,6 +38,7 @@ function BackToTop() {
 export default function SiteLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
+      <DocumentTitle />
       <ScrollToTop />
       <AnnouncementBar />
       <Header />

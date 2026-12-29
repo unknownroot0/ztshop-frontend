@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from '../lib/router'
+import { Link, useNavigate, useParams, setPageTitle } from '../lib/router'
 import { Heart, ShoppingBag, ChevronRight, Truck, RotateCcw, Printer, ShieldCheck, Star } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { bdt, cx, lineTotal, unitPrice, preDiscountUnitPrice, sizeStockLeft } from '../lib/utils'
+import { bdt, cx, lineTotal, unitPrice, preDiscountUnitPrice, sizeStockLeft, discountedBase } from '../lib/utils'
 import ProductVisual from '../components/ProductVisual'
 import RatingStars from '../components/RatingStars'
 import RecentStrip from '../components/RecentStrip'
@@ -24,7 +24,10 @@ export default function ProductDetail() {
   const product = productBySlugOrId(slug ?? '')
 
   useEffect(() => {
-    if (product) pushRecent(product.id)
+    if (product) {
+      pushRecent(product.id)
+      setPageTitle(`${product.name} — ZERO TWO SHOP`)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product?.id])
   const [size, setSize] = useState<Size | undefined>(undefined)
@@ -268,7 +271,12 @@ export default function ProductDetail() {
                   <input
                     value={name}
                     maxLength={12}
-                    onChange={(e) => setName(e.target.value.replace(/[^a-zA-Z .]/g, '').toUpperCase())}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/[^a-zA-Z .]/g, '').toUpperCase()
+                      setName(v)
+                      /* Phase 1 — jump to the BACK view so the print preview is visible immediately. */
+                      if (v.trim() && view !== 'back') setView('back')
+                    }}
                     placeholder="E.g. MESSI"
                     className="field !py-2.5 font-cond font-semibold tracking-widest"
                   />
@@ -278,14 +286,18 @@ export default function ProductDetail() {
                   <input
                     value={number}
                     maxLength={2}
-                    onChange={(e) => setNumber(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/\D/g, '').slice(0, 2)
+                      setNumber(v)
+                      if (v && view !== 'back') setView('back')
+                    }}
                     placeholder="E.g. 10"
                     className="field !py-2.5 font-display text-lg"
                   />
                 </div>
               </div>
               {(name.trim() || number.trim()) && (
-                <p className="mt-3 text-xs text-zred">Live preview active — switch to the BACK view above.</p>
+                <p className="mt-3 text-xs text-zred">Live preview active — your print is shown on the BACK view.</p>
               )}
             </div>
           )}
@@ -443,7 +455,10 @@ function Related({ team, category, currentId }: { team: string; category: string
           <Link key={p.id} to={`/product/${p.slug}`} className="group">
             <div className="card overflow-hidden"><ProductVisual product={p} className="aspect-square w-full transition-transform duration-500 group-hover:scale-105" /></div>
             <div className="mt-3 font-cond text-sm font-semibold uppercase tracking-wide group-hover:text-zred">{p.name}</div>
-            <div className="num-font text-base text-neutral-300">{bdt(p.basePrice)}</div>
+            <div className="num-font text-base text-neutral-300">
+              {bdt(discountedBase(p))}
+              {(p.discountPct ?? 0) > 0 && <span className="ml-1.5 text-xs text-neutral-500 line-through">{bdt(p.basePrice)}</span>}
+            </div>
           </Link>
         ))}
       </div>

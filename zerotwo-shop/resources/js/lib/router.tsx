@@ -127,3 +127,52 @@ export function useSearchParams(): [URLSearchParams, (init: SearchParamsInit) =>
   }
   return [params, setSearch]
 }
+
+/* ---------------- document title (Phase 1) ---------------- */
+
+const TITLE_RULES: [RegExp, string][] = [
+  [/^\/$/, 'ZERO TWO SHOP — Premium Football & Cricket Jerseys in Bangladesh'],
+  [/^\/shop/, 'Shop Kits — ZERO TWO SHOP'],
+  [/^\/product/, 'Kit — ZERO TWO SHOP'],
+  [/^\/cart/, 'Shopping Cart — ZERO TWO SHOP'],
+  [/^\/checkout/, 'Checkout — ZERO TWO SHOP'],
+  [/^\/wishlist/, 'Wishlist — ZERO TWO SHOP'],
+  [/^\/track-order/, 'Track Order — ZERO TWO SHOP'],
+  [/^\/invoice/, 'Invoice — ZERO TWO SHOP'],
+  [/^\/login/, 'Sign In — ZERO TWO SHOP'],
+  [/^\/register/, 'Create Account — ZERO TWO SHOP'],
+  [/^\/account/, 'My Account — ZERO TWO SHOP'],
+  [/^\/about/, 'About — ZERO TWO SHOP'],
+  [/^\/contact/, 'Contact — ZERO TWO SHOP'],
+  [/^\/faq/, 'FAQ — ZERO TWO SHOP'],
+  [/^\/admin/, 'Admin Console — ZERO TWO SHOP'],
+]
+
+/** Title set explicitly by a page (product name, invoice id…) for the current path. */
+let manualTitle: { url: string; title: string } | null = null
+
+/**
+ * Pages with dynamic titles call this in an effect. Child effects run before the
+ * layout's <DocumentTitle>, so the manual title wins on the same pathname and is
+ * dropped as soon as the route changes.
+ */
+export function setPageTitle(title: string) {
+  manualTitle = { url: window.location.pathname, title }
+  document.title = title
+}
+
+/** Sync the browser tab title with the current route — mount once per layout. */
+export function DocumentTitle() {
+  const { url } = usePage()
+  useEffect(() => {
+    const path = url.split('?')[0]
+    if (manualTitle && manualTitle.url !== path) manualTitle = null
+    if (manualTitle && manualTitle.url === path) {
+      document.title = manualTitle.title
+      return
+    }
+    const hit = TITLE_RULES.find(([re]) => re.test(path))
+    document.title = hit ? hit[1] : 'ZERO TWO SHOP'
+  }, [url])
+  return null
+}

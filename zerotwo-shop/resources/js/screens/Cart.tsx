@@ -5,34 +5,35 @@ import { useStore } from '../lib/store'
 import { bdt, lineTotal, cx } from '../lib/utils'
 import { validateCart, maxAddableForProduct, type CartContext } from '../lib/cartRules'
 import ProductVisual from '../components/ProductVisual'
+import { ConfirmDialog } from '../components/ui'
 
 export default function Cart() {
   const {
     cart, products, settings, updateCartQty, removeCartItem, clearCart,
-    cartSubtotal, coupons, validateCoupon, toast,
+    cartSubtotal, coupons, toast, appliedCoupon, applyCouponToCart, removeCoupon,
     limits, productLimits, customerLimits, session, orders,
   } = useStore()
   const [code, setCode] = useState('')
-  const [applied, setApplied] = useState<{ code: string; kind: string; value: number } | null>(null)
+  const [confirmingClear, setConfirmingClear] = useState(false)
 
   /* §25.4 — live cart validation (recomputed on every cart/limits change) */
   const ctx: CartContext = { limits, productLimits, customerLimits, products, settings, session, orders, cart }
   const validation = useMemo(() => validateCart(ctx), [cart, limits, productLimits, customerLimits, session, orders, products, settings])
 
   const activeCoupons = coupons.filter((c) => c.active)
-  const discount = !applied ? 0
-    : applied.kind === 'percent' ? Math.round(cartSubtotal * applied.value / 100)
-    : applied.kind === 'fixed' ? applied.value
+  /* Phase 1 — the coupon lives in the store now, so it survives navigation/reload. */
+  const discount = !appliedCoupon ? 0
+    : appliedCoupon.kind === 'percent' ? Math.round(cartSubtotal * appliedCoupon.value / 100)
+    : appliedCoupon.kind === 'fixed' ? appliedCoupon.value
     : 0
-  const freeShip = applied?.kind === 'shipping' || cartSubtotal - discount >= settings.freeShipOver
+  const freeShip = appliedCoupon?.kind === 'shipping' || cartSubtotal - discount >= settings.freeShipOver
   const shipping = cart.length === 0 ? 0 : freeShip ? 0 : settings.shipDhaka
   const total = Math.max(0, cartSubtotal - discount) + shipping
   const freeShipProgress = Math.min(1, cartSubtotal / settings.freeShipOver)
 
   const apply = (c: string) => {
-    const r = validateCoupon(c, cartSubtotal)
+    const r = applyCouponToCart(c, cartSubtotal)
     if (!r.ok) { toast(r.error ?? 'Invalid code', 'warn'); return }
-    setApplied({ code: r.coupon!.code, kind: r.coupon!.kind, value: r.coupon!.value })
     toast(`Coupon ${r.coupon!.code} applied`)
   }
 
@@ -159,7 +160,7 @@ export default function Cart() {
 
           <div className="mt-5 flex flex-wrap gap-3">
             <Link to="/shop" className="btn btn-dark">← Continue shopping</Link>
-            <button onClick={() => { clearCart(); toast('Cart cleared') }} className="btn btn-ghost">Clear cart</button>
+            <button onClick={() => setConfirmingClear(true)} className="btn btn-ghost">Clear cart</button>
           </div>
         </div>
 
@@ -174,10 +175,10 @@ export default function Cart() {
                 <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Promo code" className="field !py-2.5 flex-1" />
                 <button onClick={() => apply(code)} className="btn btn-dark !px-4 !py-2.5">Apply</button>
               </div>
-              {applied && (
+              {appliedCoupon && (
                 <p className="mt-2 flex items-center justify-between text-xs text-emerald-400">
-                  <span>{applied.code} applied ✓</span>
-                  <button onClick={() => setApplied(null)} className="text-neutral-500 hover:text-white">remove</button>
+                  <span>{appliedCoupon.code} applied ✓</span>
+                  <button onClick={() => removeCoupon()} className="text-neutral-500 hover:text-white">remove</button>
                 </p>
               )}
               <div className="mt-3 flex flex-wrap gap-1.5">
@@ -191,14 +192,14 @@ export default function Cart() {
 
             <dl className="mt-6 space-y-3 border-t border-line pt-5 text-sm">
               <div className="flex justify-between"><dt className="text-neutral-400">Subtotal</dt><dd className="num-font">{bdt(cartSubtotal)}</dd></div>
-              {discount > 0 && <div className="flex justify-between text-emerald-400"><dt>Discount ({applied?.code})</dt><dd className="num-font">−{bdt(discount)}</dd></div>}
+              {discount > 0 && <div className="flex justify-between text-emerald-400"><dt>Discount ({appliedCoupon?.code})</dt><dd className="num-font">−{bdt(discount)}</dd></div>}
               <div className="flex justify-between"><dt className="text-neutral-400">Shipping (Dhaka)</dt><dd className="num-font">{shipping === 0 ? <span className="text-emerald-400">FREE</span> : bdt(shipping)}</dd></div>
               <div className="flex justify-between border-t border-line pt-4 text-lg"><dt className="font-cond font-semibold uppercase">Total</dt><dd className="num-font text-2xl text-zred">{bdt(total)}</dd></div>
             </dl>
 
             {/* §25.4 — checkout is blocked while any cart restriction is violated */}
             {validation.ok ? (
-              <Link to={cx('/checkout') + (applied ? `?coupon=${applied.code}` : '')} className="btn btn-red mt-6 w-full !py-4">Proceed to Checkout <ArrowRight size={16} /></Link>
+              <Link to={cx('/checkout') + (appliedCoupon ? `?coupon=${appliedCoupon.code}` : '')} className="btn btn-red mt-6 w-full !py-4">Proceed to Checkout <ArrowRight size={16} /></Link>
             ) : (
               <button disabled className="btn btn-red mt-6 w-full !py-4 cursor-not-allowed opacity-50">Checkout blocked — resolve restrictions above</button>
             )}
@@ -208,6 +209,16 @@ export default function Cart() {
           </div>
         </aside>
       </div>
+
+      {/* Phase 1 — clearing a customized cart is destructive; confirm first. */}
+      <ConfirmDialog
+        open={confirmingClear}
+        onClose={() => setConfirmingClear(false)}
+        onConfirm={() => { clearCart(); removeCoupon(); setConfirmingClear(false); toast('Cart cleared') }}
+        title="Clear the cart?"
+        message="All items — including customized prints — will be removed. This cannot be undone."
+        confirmLabel="Clear cart"
+      />
     </div>
   )
 }
