@@ -363,18 +363,27 @@ order placed end-to-end (order confirmed, cart emptied).
 Today every log entry is a flat line `{ ts, user, action, detail, ip }` created
 by `addLog(action, detail)` (`store.tsx`); the upgrades below are all
 backward-compatible with entries already in `localStorage`.
+**Shipped in this commit round** — all 7 items implemented and verified
+in-browser (Super Admin session): severity counters render from the 11 rich
+seed entries, row expansion shows the before→after diff + metadata panel,
+severity/section filters narrow the table, the ⌘K palette jumps to
+`/admin/orders?q=…` with the filter pre-filled, and a live settings save
+recorded `Low stock threshold 20 → 25` with auto-captured role and section.
 
-- [ ] **Richer `LogEntry` model** (`lib/types.ts`) — add optional fields:
+- [x] **Richer `LogEntry` model** (`lib/types.ts`) — add optional fields:
   `role` (admin role label at time of action), `section` (admin section the
   action happened in), `target` (affected entity — order ID, product name,
   coupon code, email…), `severity` (`info | success | warning | critical`),
   `changes` (`{ field, from, to }[]` before→after diff) and `meta`
   (extra key/values such as order total, item count, surcharges). Old entries
-  keep rendering — every new field is optional.
-- [ ] **Auto-capture actor context in `addLog`** — derive `user`, `role`
+  keep rendering — every new field is optional. *(done, `LogChange` type added;
+  legacy entries show a “Legacy entry” note in the expanded panel)*
+- [x] **Auto-capture actor context in `addLog`** — derive `user`, `role`
   (from `adminRole`/`roleLabelOf`) and `ip` automatically; accept a third
   `extra` argument so call sites only pass what is specific to the action.
-- [ ] **Enrich the high-value call sites with before→after data** —
+  *(done — `section` also derives from the action prefix via
+  `LOG_ACTION_SECTIONS`; `extra.section` can override)*
+- [x] **Enrich the high-value call sites with before→after data** —
   order create/edit/status (price overrides, discount delta, old→new status,
   totals), admin users & permissions (role changes, gained/lost sections,
   suspend/reactivate, invite), coupons (code/kind/value/min order),
@@ -383,20 +392,29 @@ backward-compatible with entries already in `localStorage`.
   (old→new limit values), backups (destination/job/run + quotas).
   Destructive actions (`*.delete`, `permissions.reset`, `catalog.reset`,
   suspend) → `severity: 'critical'`; creates → `'success'`; limit/permission
-  tightening → `'warning'`.
-- [ ] **Logs screen (`AdminLogs.tsx`) upgrade** — expandable rows that reveal
+  tightening → `'warning'`. *(done across all 11 admin screens — every
+  `addLog` call now carries target/severity and, where applicable, changes
+  + meta)*
+- [x] **Logs screen (`AdminLogs.tsx`) upgrade** — expandable rows that reveal
   the before→after diff and metadata panel; severity + section filter
   dropdowns next to the existing text search; severity counters in the page
   header; relative timestamps ("5m ago") next to absolute time; CSV export
-  of the filtered list. Login-history tab stays as is.
-- [ ] **Update `SEED_LOGS`** so a fresh browser showcases the new rich
-  format on first visit.
-- [ ] **Sticky table headers** (medium) — Orders / Logs / Customers /
+  of the filtered list. Login-history tab stays as is. *(done — sticky
+  header + target column included; search now also matches role/target/meta)*
+- [x] **Update `SEED_LOGS`** so a fresh browser showcases the new rich
+  format on first visit. *(done — 11 entries spanning 5 different demo
+  admins, every severity, diffs and metadata)*
+- [x] **Sticky table headers** (medium) — Orders / Logs / Customers /
   Inventory tables lose their column headers on long scrolls; make the
-  header rows sticky within their scroll containers.
-- [ ] **Quick-jump palette** (larger) — 18 sidebar sections is a lot of
+  header rows sticky within their scroll containers. *(done — opt-in
+  `sticky` prop on `TableWrap` + `.table-sticky` CSS; the four main tables
+  scroll inside the card with the header pinned)*
+- [x] **Quick-jump palette** (larger) — 18 sidebar sections is a lot of
   scanning; add a ⌘K / Ctrl-K palette to jump to a section, an order ID or a
-  product.
+  product. *(done — new `QuickJump.tsx`, header search button + global
+  shortcut, keyboard navigation, order/product jumps deep-link to
+  `/admin/orders?q=…` and `/admin/products?q=…` which pre-fill the screens'
+  filters)*
 
 ### Phase 4 — Real data layer (MySQL/MariaDB)
 
