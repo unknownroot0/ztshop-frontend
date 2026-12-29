@@ -5,9 +5,36 @@ import { useStore } from '../lib/store'
 import { bdt, cx, lineTotal } from '../lib/utils'
 import { validateCart, type CartContext } from '../lib/cartRules'
 import ProductVisual from '../components/ProductVisual'
+import { Field } from '../components/ui'
 import type { Order } from '../lib/types'
 
 const STEPS = ['Information', 'Shipping', 'Payment', 'Done']
+
+/* ------------------------------------------------------------------ */
+/* Phase 2 — inline checkout validation helpers                        */
+/* ------------------------------------------------------------------ */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+function emailError(v: string): string | null {
+  if (!v.trim()) return 'Email is required.'
+  if (!EMAIL_RE.test(v.trim())) return 'Enter a valid email address.'
+  return null
+}
+
+/** Normalize a BD mobile: strips spaces/dashes; a +880/880 prefix replaces the
+    leading 0, so it is restored (e.g. "+880 1712-345678" → "01712345678"). */
+function normalizeBdPhone(v: string): string {
+  const cleaned = v.replace(/[\s()-]/g, '')
+  if (/^\+?880/.test(cleaned)) return '0' + cleaned.replace(/^\+?880/, '')
+  return cleaned
+}
+
+function bdPhoneError(v: string, requiredMsg = 'Phone number is required.'): string | null {
+  const digits = normalizeBdPhone(v)
+  if (!digits) return requiredMsg
+  if (!/^01[3-9]\d{8}$/.test(digits)) return 'Enter a valid BD mobile — 01XXXXXXXXX (11 digits).'
+  return null
+}
 
 export default function Checkout() {
   const {
@@ -38,21 +65,31 @@ export default function Checkout() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  /* Phase 2.3 — saved-address picker: the form still seeds from the default
+     saved address, but the choice is now explicit (radio cards above the form). */
+  const savedAddresses = session?.addresses ?? []
+  const defaultAddr = savedAddresses.find((a) => a.isDefault)
+
   const [form, setForm] = useState({
     name: session?.name ?? '',
     email: session?.email ?? '',
     phone: session?.phone ?? '',
-    line1: session?.addresses.find((a) => a.isDefault)?.line1 ?? '',
-    area: session?.addresses.find((a) => a.isDefault)?.area ?? '',
-    city: session?.addresses.find((a) => a.isDefault)?.city ?? 'Dhaka',
-    postcode: session?.addresses.find((a) => a.isDefault)?.postcode ?? '1212',
+    line1: defaultAddr?.line1 ?? '',
+    area: defaultAddr?.area ?? '',
+    city: defaultAddr?.city ?? 'Dhaka',
+    postcode: defaultAddr?.postcode ?? '1212',
     zone: shipZones.find((z) => z.active)?.id ?? '',
     payment: 'cod',
     bkashNumber: '',
     cardNumber: '',
     notes: '',
   })
+  const [addrPick, setAddrPick] = useState<string | 'new'>(defaultAddr ? defaultAddr.id : 'new')
   const [order, setOrder] = useState<Order | null>(null)
+
+  /* Phase 2.2 — per-field inline validation state */
+  const [touched, setTouched] = useState<Record<string, boolean>>({})
+  const [showAllErrors, setShowAllErrors] = useState(false)
 
   /* §25.4 — full cart validation before checkout (re-checked on every change) */
   const ctx: CartContext = { limits, productLimits, customerLimits, products, settings, session, orders, cart }
@@ -66,14 +103,52 @@ export default function Checkout() {
   const total = Math.max(0, cartSubtotal - discount) + shipping
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
 
+  /* Phase 2.2 — per-field inline validation (required fields, email format,
+     BD mobile 01XXXXXXXXX). An error shows once its field is blurred or once
+     the user tries to continue with invalid values — not while typing fresh. */
+  const errors: Record<string, string | null> = useMemo(() => ({
+    name: form.name.trim() ? null : 'Full name is required.',
+    email: emailError(form.email),
+    phone: bdPhoneError(form.phone),
+    line1: form.line1.trim() ? null : 'Street address is required.',
+    area: form.area.trim() ? null : 'Area is required.',
+  }), [form])
+  const payErrors: Record<string, string | null> = useMemo(() => ({
+    bkashNumber: form.payment === 'bkash' ? bdPhoneError(form.bkashNumber, 'bKash number is required.') : null,
+    cardNumber: form.payment === 'card'
+      ? (form.cardNumber.replace(/\s/g, '').length >= 12 ? null : 'Enter a demo card number (12–16 digits).')
+      : null,
+  }), [form])
+  const err = (f: string, map: Record<string, string | null> = errors): string | undefined =>
+    (touched[f] || showAllErrors) ? (map[f] ?? undefined) : undefined
+  const touch = (f: string) => setTouched((t) => ({ ...t, [f]: true }))
+
+  /* Phase 2.3 — apply a saved address (or clear the block for a new one) */
+  const pickAddress = (id: string | 'new') => {
+    setAddrPick(id)
+    if (id === 'new') {
+      setForm((f) => ({ ...f, line1: '', area: '' }))
+      setTouched({})
+      setShowAllErrors(false)
+      return
+    }
+    const a = savedAddresses.find((x) => x.id === id)
+    if (!a) return
+    setForm((f) => ({ ...f, name: a.name || f.name, phone: a.phone || f.phone, line1: a.line1, area: a.area, city: a.city, postcode: a.postcode }))
+    setTouched({})
+    setShowAllErrors(false)
+  }
+
   /* keep the zone valid when admin edits zones or on first load */
   useEffect(() => {
     if (!zone && form.zone !== activeZones[0]?.id) set({ zone: activeZones[0]?.id ?? '' })
   }, [activeZones.length])
 
   const validateStep0 = () => {
-    if (!form.name.trim() || !form.email.trim() || !form.phone.trim() || !form.line1.trim() || !form.area.trim()) {
-      toast('Please fill in name, email, phone and address', 'warn')
+    const bad = ['name', 'email', 'phone', 'line1', 'area'].filter((f) => errors[f])
+    if (bad.length) {
+      setShowAllErrors(true)
+      toast('Please fix the highlighted fields below', 'warn')
       return false
     }
     return true
@@ -83,8 +158,15 @@ export default function Checkout() {
     /* §25.4 — server-side-style re-validation right before order placement */
     const re = validateCart({ limits, productLimits, customerLimits, products, settings, session, orders, cart })
     if (!re.ok) { toast(re.violations[0].message, 'warn'); return }
-    if (form.payment === 'bkash' && form.bkashNumber.length < 11) { toast('Enter a valid bKash number', 'warn'); return }
-    if (form.payment === 'card' && form.cardNumber.replace(/\s/g, '').length < 12) { toast('Enter a demo card number', 'warn'); return }
+    /* Phase 2.2 — payment fields validate inline too; this is the final gate */
+    const payBad = form.payment === 'bkash' ? payErrors.bkashNumber
+      : form.payment === 'card' ? payErrors.cardNumber : null
+    if (payBad) {
+      setShowAllErrors(true)
+      setTouched((t) => ({ ...t, bkashNumber: true, cardNumber: true }))
+      toast('Please fix the highlighted payment field', 'warn')
+      return
+    }
     const o = placeOrder({
       userId: session?.id,
       email: form.email,
@@ -197,27 +279,63 @@ export default function Checkout() {
           {step === 0 && (
             <>
               <h2 className="h-display text-3xl">Delivery <span className="text-zred">Information</span></h2>
+
+              {/* Phase 2.3 — saved-address picker (signed-in customers with saved addresses) */}
+              {savedAddresses.length > 0 && (
+                <div className="mt-6">
+                  <span className="mb-2.5 block text-xs text-neutral-500">Saved addresses — deliver to one of these, or enter a new one</span>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {savedAddresses.map((a) => (
+                      <button key={a.id} type="button" onClick={() => pickAddress(a.id)}
+                        className={cx('card flex items-start gap-3 p-4 text-left transition-all', addrPick === a.id ? 'border-zred' : 'hover:border-white/30')}>
+                        <span className={cx('mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2', addrPick === a.id ? 'border-zred' : 'border-line')}>
+                          {addrPick === a.id && <span className="h-2.5 w-2.5 rounded-full bg-zred" />}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="flex flex-wrap items-center gap-2 font-cond text-sm font-semibold uppercase tracking-wide">
+                            {a.label}
+                            {a.isDefault && <span className="chip bg-zred/15 !px-1.5 !py-0.5 text-[9px] text-zred">Default</span>}
+                          </span>
+                          <span className="mt-1 block text-xs leading-relaxed text-neutral-400">
+                            {a.name} · {a.phone}<br />{a.line1}, {a.area}, {a.city} {a.postcode}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                    <button type="button" onClick={() => pickAddress('new')}
+                      className={cx('card flex items-start gap-3 p-4 text-left transition-all', addrPick === 'new' ? 'border-zred' : 'hover:border-white/30')}>
+                      <span className={cx('mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2', addrPick === 'new' ? 'border-zred' : 'border-line')}>
+                        {addrPick === 'new' && <span className="h-2.5 w-2.5 rounded-full bg-zred" />}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="font-cond text-sm font-semibold uppercase tracking-wide">New address</span>
+                        <span className="mt-1 block text-xs text-neutral-400">Enter a different delivery address below.</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-xs text-neutral-500">Full name</label>
-                  <input value={form.name} onChange={(e) => set({ name: e.target.value })} className="field" placeholder="Rakib Hasan" />
+                  <Field label="Full name" error={err('name')}>
+                    <input value={form.name} onChange={(e) => set({ name: e.target.value })} onBlur={() => touch('name')} className={cx('field', err('name') && 'field-invalid')} placeholder="Rakib Hasan" />
+                  </Field>
                 </div>
-                <div>
-                  <label className="mb-1.5 block text-xs text-neutral-500">Email</label>
-                  <input value={form.email} onChange={(e) => set({ email: e.target.value })} type="email" className="field" placeholder="you@example.com" />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-xs text-neutral-500">Phone</label>
-                  <input value={form.phone} onChange={(e) => set({ phone: e.target.value })} className="field" placeholder="+880 1XXX-XXXXXX" />
-                </div>
+                <Field label="Email" error={err('email')}>
+                  <input value={form.email} onChange={(e) => set({ email: e.target.value })} onBlur={() => touch('email')} type="email" className={cx('field', err('email') && 'field-invalid')} placeholder="you@example.com" />
+                </Field>
+                <Field label="Phone" hint="BD mobile 01XXXXXXXXX" error={err('phone')}>
+                  <input value={form.phone} onChange={(e) => set({ phone: e.target.value })} onBlur={() => touch('phone')} inputMode="tel" className={cx('field', err('phone') && 'field-invalid')} placeholder="01712-345678" />
+                </Field>
                 <div className="sm:col-span-2">
-                  <label className="mb-1.5 block text-xs text-neutral-500">Street address</label>
-                  <input value={form.line1} onChange={(e) => set({ line1: e.target.value })} className="field" placeholder="House / Road / Block" />
+                  <Field label="Street address" error={err('line1')}>
+                    <input value={form.line1} onChange={(e) => set({ line1: e.target.value })} onBlur={() => touch('line1')} className={cx('field', err('line1') && 'field-invalid')} placeholder="House / Road / Block" />
+                  </Field>
                 </div>
-                <div>
-                  <label className="mb-1.5 block text-xs text-neutral-500">Area</label>
-                  <input value={form.area} onChange={(e) => set({ area: e.target.value })} className="field" placeholder="Banani" />
-                </div>
+                <Field label="Area" error={err('area')}>
+                  <input value={form.area} onChange={(e) => set({ area: e.target.value })} onBlur={() => touch('area')} className={cx('field', err('area') && 'field-invalid')} placeholder="Banani" />
+                </Field>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="mb-1.5 block text-xs text-neutral-500">City</label>
@@ -290,15 +408,17 @@ export default function Checkout() {
               </div>
               {form.payment === 'bkash' && (
                 <div className="mt-4 max-w-xs">
-                  <label className="mb-1.5 block text-xs text-neutral-500">bKash number</label>
-                  <input value={form.bkashNumber} onChange={(e) => set({ bkashNumber: e.target.value.replace(/\D/g, '').slice(0, 11) })} className="field" placeholder="01XXXXXXXXX" />
+                  <Field label="bKash number" error={err('bkashNumber', payErrors)}>
+                    <input value={form.bkashNumber} onChange={(e) => set({ bkashNumber: e.target.value.replace(/\D/g, '').slice(0, 11) })} onBlur={() => touch('bkashNumber')} inputMode="numeric" className={cx('field', err('bkashNumber', payErrors) && 'field-invalid')} placeholder="01XXXXXXXXX" />
+                  </Field>
                   <p className="mt-2 text-xs text-neutral-500">Merchant: <b className="text-neutral-300">{settings.bkashMerchant}</b> (demo)</p>
                 </div>
               )}
               {form.payment === 'card' && (
                 <div className="mt-4 max-w-sm">
-                  <label className="mb-1.5 block text-xs text-neutral-500">Card number (demo)</label>
-                  <input value={form.cardNumber} onChange={(e) => set({ cardNumber: e.target.value.replace(/[^\d]/g, '').replace(/(.{4})/g, '$1 ').trim().slice(0, 19) })} className="field" placeholder="4111 1111 1111 1111" />
+                  <Field label="Card number (demo)" error={err('cardNumber', payErrors)}>
+                    <input value={form.cardNumber} onChange={(e) => set({ cardNumber: e.target.value.replace(/[^\d]/g, '').replace(/(.{4})/g, '$1 ').trim().slice(0, 19) })} onBlur={() => touch('cardNumber')} inputMode="numeric" className={cx('field', err('cardNumber', payErrors) && 'field-invalid')} placeholder="4111 1111 1111 1111" />
+                  </Field>
                 </div>
               )}
               {/* admin-configured instructions (Phase 3 payment management) */}

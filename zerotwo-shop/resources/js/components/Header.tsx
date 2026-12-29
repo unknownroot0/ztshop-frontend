@@ -1,11 +1,12 @@
 import {  useEffect, useMemo, useRef, useState  } from 'react'
-import { Link, NavLink, useNavigate } from '../lib/router'
+import { Link, NavLink, useLocation, useNavigate } from '../lib/router'
 import {
   Search, ShoppingBag, Heart, User, Menu, X, Phone, LayoutDashboard,
 } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { cx } from '../lib/utils'
 import ProductVisual from './ProductVisual'
+import MiniCart from './MiniCart'
 import type { Product } from '../lib/types'
 
 function useClubList() {
@@ -139,12 +140,29 @@ export default function Header() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  /* Phase 2 — mini-cart flyout state */
+  const [bagOpen, setBagOpen] = useState(false)
+  const bagRef = useRef<HTMLDivElement>(null)
+  const location = useLocation()
 
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 8)
     window.addEventListener('scroll', fn, { passive: true })
     return () => window.removeEventListener('scroll', fn)
   }, [])
+
+  /* close the flyout whenever the route changes (covers browser back too) */
+  useEffect(() => { setBagOpen(false) }, [location.pathname])
+
+  /* close on outside click */
+  useEffect(() => {
+    if (!bagOpen) return
+    const fn = (e: MouseEvent) => {
+      if (bagRef.current && !bagRef.current.contains(e.target as Node)) setBagOpen(false)
+    }
+    document.addEventListener('mousedown', fn)
+    return () => document.removeEventListener('mousedown', fn)
+  }, [bagOpen])
 
   /* dynamic navigation (Phase 3) — admin-managed links from Banners & Homepage */
   const NAV = navLinks.filter((l) => l.active).map((l) => ({ to: l.to, label: l.label, mega: l.to === '/shop/club' }))
@@ -194,10 +212,20 @@ export default function Header() {
             <Link to={session ? (session.role === 'admin' ? '/admin' : '/account') : '/login'} className="grid h-9 w-9 place-items-center text-neutral-300 transition-colors hover:text-zred lg:h-10 lg:w-10" aria-label="Account">
               <User size={19} />
             </Link>
-            <Link to="/cart" className="relative grid h-9 w-9 place-items-center text-neutral-300 transition-colors hover:text-zred lg:h-10 lg:w-10" aria-label="Cart">
-              <ShoppingBag size={19} />
-              {cartCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-zred px-1 text-[10px] font-bold">{cartCount}</span>}
-            </Link>
+            {/* Phase 2 — the bag icon opens a mini-cart flyout instead of forcing a /cart visit */}
+            <div className="relative" ref={bagRef}>
+              <button
+                onClick={() => setBagOpen((v) => !v)}
+                className="relative grid h-9 w-9 place-items-center text-neutral-300 transition-colors hover:text-zred lg:h-10 lg:w-10"
+                aria-label={`Cart, ${cartCount} item${cartCount === 1 ? '' : 's'}`}
+                aria-expanded={bagOpen}
+                aria-haspopup="dialog"
+              >
+                <ShoppingBag size={19} className={cx(bagOpen && 'text-zred')} />
+                {cartCount > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-zred px-1 text-[10px] font-bold">{cartCount}</span>}
+              </button>
+              <MiniCart open={bagOpen} onClose={() => setBagOpen(false)} />
+            </div>
           </div>
         </div>
       </header>
