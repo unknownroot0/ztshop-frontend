@@ -66,7 +66,14 @@ C2="$(git commit-tree "$T2" -p "$C1" -m "snapshot: full worktree (+node_modules)
 unset GIT_INDEX_FILE
 
 # Publish: vendor pack first (usable on its own), then the node_modules delta.
+# SKIP_PUSH=1 refreshes only the LOCAL ref (offline) — used between commits so
+# a recycled sandbox can still restore the latest state without credentials.
 git update-ref "refs/heads/$BRANCH" "$C1"
+if [ "${SKIP_PUSH:-0}" = "1" ]; then
+  git update-ref "refs/heads/$BRANCH" "$C2"
+  echo "Local snapshot updated: $BRANCH = $(git rev-parse --short=10 "$BRANCH") (base $BASE) — not pushed (SKIP_PUSH=1)"
+  exit 0
+fi
 git push --force origin "refs/heads/$BRANCH"
 git update-ref "refs/heads/$BRANCH" "$C2"
 git push --force origin "refs/heads/$BRANCH"
