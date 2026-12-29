@@ -284,7 +284,7 @@ user-visible; **larger** = needs a new component or interaction model.
 | 2 | Conversion & checkout UX — mini-cart, inline validation, address picker | 3 |
 | 3 | Admin console UX & Activity log 2.0 — detailed entries with diffs, filters, CSV export | 7 |
 | 4 | Real data layer — MySQL/MariaDB persistence + server-side limit enforcement | 2 (large) |
-| 5 | De-demo & production hardening — credentials, privileges, disclaimers, simulated subsystems | 4 |
+| 5 | De-demo & production hardening — credentials, privileges, disclaimers, simulated subsystems | 5 |
 
 ### Phase 1 — Storefront quick wins
 
@@ -436,6 +436,14 @@ affordance so the codebase can ship to real users.
 - [ ] **Replace simulated subsystems** — login-history IPs and the backup
   pipeline (SSH/SFTP/FTP runs) are currently generated in the browser; make
   them real or drop those screens before production.
+- [ ] **Delete the environment snapshot branch from GitHub** — the full dev
+  worktree (`vendor/`, `node_modules/`, seeded demo db, built assets) is
+  exported to the `snapshot/worktree-full` branch so a recycled session
+  restores in ~1 minute instead of a full composer/npm rebuild. Refresh it
+  with repo-root `scripts/export-worktree-snapshot.sh` (temp-index plumbing
+  only — the live worktree/index are never touched) and rehydrate with
+  `scripts/restore-worktree-snapshot.sh`. Once the project ships, remove the
+  branch with `git push origin --delete snapshot/worktree-full`.
 
 > Verified as already fine during the review (no action needed):
 > `prefers-reduced-motion` is handled in `app.css`, inputs have a proper
