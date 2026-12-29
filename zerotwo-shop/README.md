@@ -333,17 +333,30 @@ Page chrome:
 ### Phase 2 — Conversion & checkout UX
 
 The bigger customer-facing components, built on top of Phase 1's cleanup.
+**Shipped in `b0a4f55`** — all 3 items implemented and verified in-browser
+(desktop 1440px + mobile 360px): empty & filled flyout with working qty
+steppers, per-field inline errors, saved-address switching, and a full bKash
+order placed end-to-end (order confirmed, cart emptied).
 
-- [ ] **Mini-cart flyout in the header** (larger) — the bag icon only shows a
-  count; the only way to inspect the cart is navigating to `/cart`. Add a
-  hover/click dropdown with line items, qty steppers, subtotal and a Checkout
-  button so users can preview the cart without leaving the page.
-- [ ] **Inline checkout validation** (medium) — step 1 only fires a single
-  toast; add per-field error text (email format, BD phone `01XXXXXXXXX`) and
-  validate bKash/card fields inline instead of only at final submit.
-- [ ] **Address picker at checkout** (medium) — the form silently seeds only
-  the default saved address; offer radio selection over `session.addresses`
-  when a signed-in customer has more than one saved address.
+- [x] **Mini-cart flyout in the header** (larger) — new `MiniCart` component
+  (`components/MiniCart.tsx`): the bag icon toggles a dropdown with line
+  items, qty steppers, subtotal (and the applied coupon's discount line) plus
+  View cart / Checkout buttons, so users can preview the bag without leaving
+  the page. Honors §25.4 — while cart restrictions are violated the Checkout
+  button is disabled behind an amber notice linking to the cart. Closes on
+  outside click, Escape and any route change; empty state included.
+- [x] **Inline checkout validation** (medium) — per-field error text with a
+  red ring (`.field-invalid` in `app.css`): required name / street / area,
+  email format and BD mobile `01XXXXXXXXX` validate on blur instead of a
+  single toast; a `+880`/`880` prefix is normalized back to `0…` so seeded
+  demo numbers stay valid. bKash number and the demo card validate inline on
+  the payment step too; "Continue" / "Place demo order" reveals every
+  remaining error at once.
+- [x] **Address picker at checkout** (medium) — signed-in customers with
+  saved addresses get radio cards (label, "Default" chip, full address) plus
+  a "New address" option. Picking a card fills name / phone / street / area /
+  city / postcode; "New address" clears the street block for fresh input.
+  Guests (and customers with no saved addresses) see the plain form as before.
 
 ### Phase 3 — Admin console UX & Activity log 2.0
 
