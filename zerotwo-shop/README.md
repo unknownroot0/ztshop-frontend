@@ -6,8 +6,8 @@ black / charcoal / red storefront plus a full admin console, built on
 
 > **Demo project.** No real payments, emails or third-party integrations — catalog,
 > cart, orders and RBAC live in `localStorage` on top of demo seed data. All prices
-> in **৳ BDT**. Production path (real MySQL/MariaDB persistence + full demo
-> removal) is tracked in the **UI/UX improvement backlog** below.
+> in **৳ BDT**. The production path (real MySQL/MariaDB persistence + full demo
+> removal) is **Phase 4 & 5** of the improvement roadmap below.
 
 | Branch | What it is |
 | --- | --- |
@@ -268,19 +268,30 @@ are terminal. Every transition can carry an audit note on the order timeline.)
 
 ---
 
-## UI/UX improvement backlog (planned)
+## Improvement roadmap — the next 5 phases (planned)
 
-Result of a screen-by-screen review (Home, Header, Shop, ProductDetail, Cart,
-Checkout, AdminLayout, `app.css`). Nothing here is blocking — tracked for a
-later polish pass. **Quick win** = small, low-risk, immediately user-visible;
-**larger** = needs a new component or interaction model.
+The build phases (Phase 1–5, table at the top) are **complete**. The five
+phases below are the planned next rounds, ordered from zero-risk polish to
+launch-ready. They come from a screen-by-screen review (Home, Header, Shop,
+ProductDetail, Cart, Checkout, AdminLayout, `app.css`) plus the production
+decisions on database and demo removal. Nothing is blocking — each phase
+ships as its own commit round. **Quick win** = small, low-risk, immediately
+user-visible; **larger** = needs a new component or interaction model.
 
-### Conversion flow
+| Phase | Scope | Items |
+| --- | --- | --- |
+| 1 | Storefront quick wins — small fixes across shop, product, cart and page chrome | 10 |
+| 2 | Conversion & checkout UX — mini-cart, inline validation, address picker | 3 |
+| 3 | Admin console UX & Activity log 2.0 — detailed entries with diffs, filters, CSV export | 7 |
+| 4 | Real data layer — MySQL/MariaDB persistence + server-side limit enforcement | 2 (large) |
+| 5 | De-demo & production hardening — credentials, privileges, disclaimers, simulated subsystems | 4 |
 
-- [ ] **Mini-cart flyout in the header** (larger) — the bag icon only shows a
-  count; the only way to inspect the cart is navigating to `/cart`. Add a
-  hover/click dropdown with line items, qty steppers, subtotal and a Checkout
-  button so users can preview the cart without leaving the page.
+### Phase 1 — Storefront quick wins
+
+All zero-risk, immediately visible fixes; no data-model changes.
+
+Shop & product:
+
 - [ ] **Mobile wishlist entry point** (quick win) — the heart icon is
   `hidden sm:grid` and the mobile drawer has no wishlist link, so screens
   under 640px have no path to the wishlist at all. Always show the icon and
@@ -293,14 +304,11 @@ later polish pass. **Quick win** = small, low-risk, immediately user-visible;
   there is no `scrollTo` in the router or Shop today, so opening page 2 or
   applying a team/size filter leaves the viewport stuck mid-grid. Reset
   scroll when `page` or any filter param changes.
-- [ ] **Inline checkout validation** (medium) — step 1 only fires a single
-  toast; add per-field error text (email format, BD phone `01XXXXXXXXX`) and
-  validate bKash/card fields inline instead of only at final submit.
-- [ ] **Address picker at checkout** (medium) — the form silently seeds only
-  the default saved address; offer radio selection over `session.addresses`
-  when a signed-in customer has more than one saved address.
+- [ ] **Bulletproof national flags** (quick win) — flag emoji in the National
+  section render as two-letter text ("AR", "BR") on Windows / older Android;
+  replace with small CSS dot flags or two-letter country codes.
 
-### Cart & pricing trust
+Cart & pricing trust:
 
 - [ ] **Coupon survives navigation** (quick win) — the applied coupon lives in
   `useState` inside `Cart`, so browsing to a product and coming back loses it
@@ -313,34 +321,37 @@ later polish pass. **Quick win** = small, low-risk, immediately user-visible;
   ignoring `discountPct`, while ProductCard shows the sale price; reuse the
   same price logic for consistency.
 
-### Global polish
+Page chrome:
 
 - [ ] **Per-page browser tab titles** (quick win) — no `document.title` update
   exists anywhere; set `"{Page} — ZERO TWO SHOP"` per route in the router
   compatibility layer.
-- [ ] **Bulletproof national flags** (quick win) — flag emoji in the National
-  section render as two-letter text ("AR", "BR") on Windows / older Android;
-  replace with small CSS dot flags or two-letter country codes.
 - [ ] **Back-to-top button** (quick win) — the homepage is ~9 sections tall
   with no way back up except manual scrolling.
 - [ ] **Honest flash-sale chip** (quick win) — "Flash sale ends in …" ticks
   forever even when the Featured tab has no discounted items; render the
   countdown only when at least one sale product exists.
 
-### Admin console
+### Phase 2 — Conversion & checkout UX
 
-- [ ] **Sticky table headers** (medium) — Orders / Logs / Customers /
-  Inventory tables lose their column headers on long scrolls; make the
-  header rows sticky within their scroll containers.
-- [ ] **Quick-jump palette** (larger) — 18 sidebar sections is a lot of
-  scanning; add a ⌘K / Ctrl-K palette to jump to a section, an order ID or a
-  product.
+The bigger customer-facing components, built on top of Phase 1's cleanup.
 
-### Activity log — more detail (planned directions)
+- [ ] **Mini-cart flyout in the header** (larger) — the bag icon only shows a
+  count; the only way to inspect the cart is navigating to `/cart`. Add a
+  hover/click dropdown with line items, qty steppers, subtotal and a Checkout
+  button so users can preview the cart without leaving the page.
+- [ ] **Inline checkout validation** (medium) — step 1 only fires a single
+  toast; add per-field error text (email format, BD phone `01XXXXXXXXX`) and
+  validate bKash/card fields inline instead of only at final submit.
+- [ ] **Address picker at checkout** (medium) — the form silently seeds only
+  the default saved address; offer radio selection over `session.addresses`
+  when a signed-in customer has more than one saved address.
 
-Today every entry is a flat line `{ ts, user, action, detail, ip }` created by
-`addLog(action, detail)` (`store.tsx`). Directions for the upgrade — all
-backward-compatible with entries already in `localStorage`:
+### Phase 3 — Admin console UX & Activity log 2.0
+
+Today every log entry is a flat line `{ ts, user, action, detail, ip }` created
+by `addLog(action, detail)` (`store.tsx`); the upgrades below are all
+backward-compatible with entries already in `localStorage`.
 
 - [ ] **Richer `LogEntry` model** (`lib/types.ts`) — add optional fields:
   `role` (admin role label at time of action), `section` (admin section the
@@ -369,14 +380,19 @@ backward-compatible with entries already in `localStorage`:
   of the filtered list. Login-history tab stays as is.
 - [ ] **Update `SEED_LOGS`** so a fresh browser showcases the new rich
   format on first visit.
+- [ ] **Sticky table headers** (medium) — Orders / Logs / Customers /
+  Inventory tables lose their column headers on long scrolls; make the
+  header rows sticky within their scroll containers.
+- [ ] **Quick-jump palette** (larger) — 18 sidebar sections is a lot of
+  scanning; add a ⌘K / Ctrl-K palette to jump to a section, an order ID or a
+  product.
 
-### Database & demo removal (production path)
+### Phase 4 — Real data layer (MySQL/MariaDB)
 
-Decision: the production build will use a **MySQL / MariaDB-compatible
-database**. Today all shop state (cart, orders, RBAC, banners, limits,
-backups) lives in `localStorage`; Laravel only provides auth, routing, RBAC
-route guards and the page shell. The following happens **after the final
-feature update**:
+Decision: the production build uses a **MySQL / MariaDB-compatible database**.
+Today all shop state (cart, orders, RBAC, banners, limits, backups) lives in
+`localStorage`; Laravel only provides auth, routing, RBAC route guards and the
+page shell.
 
 - [ ] **Move all shop data to MySQL/MariaDB** (larger) — wire the existing
   Eloquent models (User, Category, Product, Order, OrderItem) plus carts,
@@ -388,6 +404,12 @@ feature update**:
   validation engine (`cartRules.ts`) to a backend service so limits cannot
   be bypassed from the browser; keep the client-side checks as instant
   feedback only.
+
+### Phase 5 — De-demo & production hardening
+
+Runs **after the final feature update** — strips every demonstration
+affordance so the codebase can ship to real users.
+
 - [ ] **Remove demo credentials everywhere** — the admin sign-in
   quick-access role buttons and the shared `admin123` hint, the storefront
   demo customers (`customer@…` / `nusrat@…`), and the seeded demo accounts;
