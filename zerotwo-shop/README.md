@@ -6,8 +6,9 @@ black / charcoal / red storefront plus a full admin console, built on
 
 > **Demo project.** No real payments, emails or third-party integrations — catalog,
 > cart, orders and RBAC live in `localStorage` on top of demo seed data. All prices
-> in **৳ BDT**. The production path (real MySQL/MariaDB persistence + full demo
-> removal) is **Phase 4 & 5** of the improvement roadmap below.
+> in **৳ BDT**. The production path (real MySQL/MariaDB **or** PostgreSQL
+> persistence + full demo removal) is **Phase 4 & 5** of the improvement
+> roadmap below.
 
 | Branch | What it is |
 | --- | --- |
@@ -283,7 +284,7 @@ user-visible; **larger** = needs a new component or interaction model.
 | 1 | Storefront quick wins — small fixes across shop, product, cart and page chrome | 10 |
 | 2 | Conversion & checkout UX — mini-cart, inline validation, address picker | 3 |
 | 3 | Admin console UX & Activity log 2.0 — detailed entries with diffs, filters, CSV export | 7 |
-| 4 | Real data layer — MySQL/MariaDB persistence + server-side limit enforcement | 2 (large) |
+| 4 | Real data layer — MySQL/MariaDB & PostgreSQL persistence + server-side limit enforcement | 3 (1 done, 2 large) |
 | 5 | De-demo & production hardening — credentials, privileges, disclaimers, simulated subsystems | 5 |
 
 ### Phase 1 — Storefront quick wins
@@ -416,19 +417,47 @@ recorded `Low stock threshold 20 → 25` with auto-captured role and section.
   `/admin/orders?q=…` and `/admin/products?q=…` which pre-fill the screens'
   filters)*
 
-### Phase 4 — Real data layer (MySQL/MariaDB)
+### Phase 4 — Real data layer (MySQL/MariaDB & PostgreSQL)
 
-Decision: the production build uses a **MySQL / MariaDB-compatible database**.
+Decision: the production build ships **two alternative deployment
+configurations — not a database replication or migration strategy**. The
+same Laravel code and the same migrations run on both flavors (and on
+sqlite, the demo default); the flavor is chosen purely by `DB_CONNECTION`
+in `.env`, and sessions/cache/queue (all `database` drivers) follow that
+connection automatically. Data never moves between flavors — each
+deployment seeds and owns its own database.
+
+- **Option A — MySQL / MariaDB (traditional shared hosting).** Used for
+  shared-hosting environments. MariaDB is the primary choice where the host
+  provides a MySQL-compatible database (`DB_CONNECTION=mysql`, or
+  `mariadb`). No dependency on PostgreSQL-specific features.
+- **Option B — PostgreSQL (free hosting & testing).** Used independently
+  for testing and deployment on platforms supporting PostgreSQL — e.g.
+  Supabase and other PostgreSQL hosting providers (`DB_CONNECTION=pgsql`).
+  No requirement to migrate data from MariaDB or MySQL.
+
 Today all shop state (cart, orders, RBAC, banners, limits, backups) lives in
-`localStorage`; Laravel only provides auth, routing, RBAC route guards and the
-page shell.
+`localStorage`; Laravel only provides auth, routing, RBAC route guards and
+the page shell.
 
-- [ ] **Move all shop data to MySQL/MariaDB** (larger) — wire the existing
-  Eloquent models (User, Category, Product, Order, OrderItem) plus carts,
-  coupons, banners, shipping zones, limits, reviews and settings to real
-  controllers, keeping `config/shop.php` as the pricing source of truth.
-  Switch `.env` to a MySQL/MariaDB connection (`DB_CONNECTION=mysql`) — the
-  migrations already target database-agnostic Laravel schemas.
+- [x] **Dual-database readiness** (medium) — the shop must be deployable on
+  either option with zero migration edits. *(done — `.env.mysql.example`
+  (Option A) and `.env.pgsql.example` (Option B) templates with provisioning
+  notes plus an `.env.example` pointer, and `scripts/audit-db-portability.sh`
+  which fails on dialect-locked migration constructs (raw SQL, `->change()`,
+  MySQL-only column types, backticks, ENGINE/PRAGMA hints), re-runs
+  `migrate:fresh --seed` on the active connection and inventories which PDO
+  drivers the PHP build can live-test. Audit passes — migrations are
+  portable, 7 batches re-ran on sqlite. Live MySQL/PostgreSQL runs happen at
+  provisioning: the dev sandbox has no DB server binaries, and its PHP ships
+  pdo_mysql but not pdo_pgsql.)*
+- [ ] **Move all shop data to MySQL/MariaDB or PostgreSQL** (larger) — wire
+  the existing Eloquent models (User, Category, Product, Order, OrderItem)
+  plus carts, coupons, banners, shipping zones, limits, reviews and settings
+  to real controllers, keeping `config/shop.php` as the pricing source of
+  truth. Switch `.env` to one of the two options (`cp .env.mysql.example .env`
+  or `cp .env.pgsql.example .env`) — the migrations already target
+  database-agnostic Laravel schemas and are guarded by the portability audit.
 - [ ] **Server-side cart & limits enforcement** (larger) — port the §25.4
   validation engine (`cartRules.ts`) to a backend service so limits cannot
   be bypassed from the browser; keep the client-side checks as instant
@@ -475,7 +504,7 @@ affordance so the codebase can ship to real users.
 
 | Layer | Technology |
 | --- | --- |
-| Backend | Laravel 12 (PHP ^8.2), sqlite by default |
+| Backend | Laravel 12 (PHP ^8.2) — sqlite by default; production = Option A MySQL/MariaDB (shared hosting) or Option B PostgreSQL (free hosting/testing) via `.env` |
 | Pages | Inertia (`inertiajs/inertia-laravel` + `@inertiajs/react` v3) |
 | Frontend | React 19, TypeScript, Vite 8 + `laravel-vite-plugin` |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) |
@@ -505,6 +534,16 @@ php artisan serve            # http://127.0.0.1:8000
 # or, for HMR during development:
 npm run dev                  # Vite dev server, then `php artisan serve`
 ```
+
+**Production databases — pick ONE; these are alternative deployment
+configurations, not a replication/migration strategy.** Option A (shared
+hosting): `cp .env.mysql.example .env` — MariaDB on MySQL-compatible hosts.
+Option B (free hosting & testing, e.g. Supabase): `cp .env.pgsql.example .env`.
+Then fill credentials, `php artisan key:generate`, `php artisan migrate
+--seed` — the same migrations run on all three flavors;
+`bash ../scripts/audit-db-portability.sh` verifies portability before and
+after the switch. Data never migrates between flavors — each deployment
+seeds and owns its own database.
 
 ## Architecture
 
