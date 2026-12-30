@@ -3,7 +3,8 @@ import { Link, useNavigate, useSearchParams } from '../lib/router'
 import { CheckCircle2, CreditCard, Truck, ChevronLeft, ShieldAlert, FileText } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt, cx, lineTotal } from '../lib/utils'
-import { validateCart, type CartContext } from '../lib/cartRules'
+import { validateCart, type CartContext, type CartViolation } from '../lib/cartRules'
+import { serverPlaceOrder } from '../lib/api'
 import ProductVisual from '../components/ProductVisual'
 import { Field } from '../components/ui'
 import type { Order } from '../lib/types'
@@ -90,6 +91,8 @@ export default function Checkout() {
   /* Phase 2.2 — per-field inline validation state */
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [showAllErrors, setShowAllErrors] = useState(false)
+  /* Phase 4 — server-side §25.4 verdicts that blocked the placement attempt */
+  const [serverViolations, setServerViolations] = useState<CartViolation[]>([])
 
   /* §25.4 — full cart validation before checkout (re-checked on every change) */
   const ctx: CartContext = { limits, productLimits, customerLimits, products, settings, session, orders, cart }
@@ -154,8 +157,8 @@ export default function Checkout() {
     return true
   }
 
-  const confirmOrder = () => {
-    /* §25.4 — server-side-style re-validation right before order placement */
+  const confirmOrder = async () => {
+    /* §25.4 — client-side re-validation = instant feedback only (Phase 4) */
     const re = validateCart({ limits, productLimits, customerLimits, products, settings, session, orders, cart })
     if (!re.ok) { toast(re.violations[0].message, 'warn'); return }
     /* Phase 2.2 — payment fields validate inline too; this is the final gate */
@@ -167,6 +170,31 @@ export default function Checkout() {
       toast('Please fix the highlighted payment field', 'warn')
       return
     }
+    const payload = {
+      email: form.email,
+      items: cart.map((c) => {
+        const p = products.find((x) => x.id === c.productId)!
+        return {
+          productId: p.id, size: c.size, version: c.version, qty: c.qty,
+          customName: c.customName, customNumber: c.customNumber,
+        }
+      }),
+      address: { name: form.name, phone: form.phone, line1: form.line1, area: form.area, city: form.city, postcode: form.postcode },
+      payment: form.payment,
+      coupon: coupon?.code,
+      notes: form.notes || undefined,
+      zone: zone?.zone,
+    }
+    /* Phase 4 — the server is the authoritative gate: it re-runs the §25.4
+       engine against DATABASE limits and purchase history, writes the real
+       order row and returns the canonical order (id, timeline, invoice). */
+    const server = await serverPlaceOrder(payload)
+    if (server && !server.ok) {
+      setServerViolations(server.violations ?? [])
+      toast(server.error ?? server.violations?.[0]?.message ?? 'Order rejected by the store rules', 'warn')
+      return
+    }
+    const serverOrder = server?.ok ? server.order : null
     const o = placeOrder({
       userId: session?.id,
       email: form.email,
@@ -176,22 +204,35 @@ export default function Checkout() {
           productId: p.id, name: p.name, team: p.team, size: c.size, version: c.version, qty: c.qty,
           /* Phase 5: unit must match the cart line exactly — size surcharge,
              version upcharge, product discount AND print fees (lineTotal/qty). */
-          unit: lineTotal(p, c.size, c.version, 1, c.customName, c.customNumber, settings),
+          unit: serverOrder?.items?.find((i) => i.productId === p.id
+            && i.size === c.size && i.version === c.version
+            && i.qty === c.qty && i.customName === c.customName && i.customNumber === c.customNumber)?.unit
+            ?? lineTotal(p, c.size, c.version, 1, c.customName, c.customNumber, settings),
           customName: c.customName, customNumber: c.customNumber,
         }
       }),
-      subtotal: cartSubtotal,
-      discount,
-      shipping,
-      total,
-      coupon: coupon?.code,
+      subtotal: serverOrder?.subtotal ?? cartSubtotal,
+      discount: serverOrder?.discount ?? discount,
+      shipping: serverOrder?.shipping ?? shipping,
+      total: serverOrder?.total ?? total,
+      coupon: serverOrder?.coupon ?? coupon?.code,
       address: { name: form.name, phone: form.phone, line1: form.line1, area: form.area, city: form.city, postcode: form.postcode },
       payment: form.payment === 'cod' ? 'Cash on Delivery' : form.payment === 'bkash' ? 'bKash' : form.payment === 'nagad' ? 'Nagad' : 'Card (Demo)',
       status: 'Pending' as const,
       notes: form.notes || undefined,
       zone: zone?.zone,
     })
-    applyCouponUse(coupon?.code ?? '')
+    if (serverOrder) {
+      /* the server row is canonical — align the local snapshot with it */
+      o.id = serverOrder.id
+      o.invoiceNo = serverOrder.invoiceNo
+      o.timeline = serverOrder.timeline
+      o.createdAt = serverOrder.createdAt
+      o.status = serverOrder.status
+    } else {
+      /* API unreachable — pure-demo fallback keeps the storefront usable */
+      applyCouponUse(coupon?.code ?? '')
+    }
     /* Phase 5: the cart must empty once the order is placed — the confirmation
        panel renders from the order snapshot, so clearing here is safe and
        prevents accidental duplicate checkouts from a stale cart. */
@@ -249,6 +290,10 @@ export default function Checkout() {
           <p className="mt-3 text-center text-sm text-neutral-400">Cart restrictions are currently violated. Your items were not removed — resolve the issues below and return to checkout.</p>
           <ul className="mt-6 space-y-2 border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200/90">
             {validation.violations.map((v, i) => <li key={i}>· {v.message}</li>)}
+            {serverViolations.length > 0 && (
+              <li className="mt-2 border-t border-amber-500/30 pt-2 font-cond text-xs uppercase tracking-widest text-amber-400">server-enforced · rejected items</li>
+            )}
+            {serverViolations.map((v, i) => <li key={`sv-${i}`}>· {v.message}</li>)}
           </ul>
           <div className="mt-8 flex justify-center gap-3">
             <Link to="/cart" className="btn btn-red">Back to cart</Link>

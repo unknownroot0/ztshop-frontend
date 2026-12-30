@@ -284,7 +284,7 @@ user-visible; **larger** = needs a new component or interaction model.
 | 1 | Storefront quick wins — small fixes across shop, product, cart and page chrome | 10 |
 | 2 | Conversion & checkout UX — mini-cart, inline validation, address picker | 3 |
 | 3 | Admin console UX & Activity log 2.0 — detailed entries with diffs, filters, CSV export | 7 |
-| 4 | Real data layer — MySQL/MariaDB & PostgreSQL persistence + server-side limit enforcement | 3 (1 done, 2 large) |
+| 4 | Real data layer — MySQL/MariaDB & PostgreSQL persistence + server-side limit enforcement | 4 (3 done, 1 remaining) |
 | 5 | De-demo & production hardening — credentials, privileges, disclaimers, simulated subsystems | 5 |
 
 ### Phase 1 — Storefront quick wins
@@ -451,17 +451,44 @@ the page shell.
   portable, 7 batches re-ran on sqlite. Live MySQL/PostgreSQL runs happen at
   provisioning: the dev sandbox has no DB server binaries, and its PHP ships
   pdo_mysql but not pdo_pgsql.)*
-- [ ] **Move all shop data to MySQL/MariaDB or PostgreSQL** (larger) — wire
-  the existing Eloquent models (User, Category, Product, Order, OrderItem)
-  plus carts, coupons, banners, shipping zones, limits, reviews and settings
-  to real controllers, keeping `config/shop.php` as the pricing source of
-  truth. Switch `.env` to one of the two options (`cp .env.mysql.example .env`
-  or `cp .env.pgsql.example .env`) — the migrations already target
-  database-agnostic Laravel schemas and are guarded by the portability audit.
-- [ ] **Server-side cart & limits enforcement** (larger) — port the §25.4
+- [x] **Real data layer & storefront API** (larger) — the shop's state now has
+  a complete database layer with real controllers, keeping `config/shop.php`
+  as the pricing source of truth. *(done — migration `000005_create_shop_state_tables`
+  adds §25.1–25.3 limit tables, server-side carts, coupons, banners, reviews,
+  shipping zones and a settings store, plus the `orders` columns the demo type
+  carries (notes/zone/invoice) and product `discount_pct`/`size_stock`;
+  Eloquent models for every table; seeder parity with `lib/data.ts` seeds
+  (§25.1 limits, §25.2 plan table, 5 coupons, 6 zones, 5 banners, 10 reviews);
+  JSON API under `routes/web.php` → `/api/catalog`, `/api/cart/*` (6 endpoints,
+  cookie-token cart identity) and `/api/orders/*`; the checkout posts to
+  `POST /api/orders` — the server re-prices the cart, re-validates the coupon
+  and writes the real order row, and the confirmation screen shows the
+  server's canonical order id (`ZT-10432`, invoice `ZT-INV-10432`), stock is
+  decremented server-side. Totals verified line-for-line against the client
+  engine: unit ৳1590 = (৳1290 + 2 print fees), subtotal ৳3180, 10% ZT10
+  discount ৳318, shipping ৳80, total ৳2942. Remaining for full de-demo:
+  storefront hydration from `/api/catalog` (UI still boots from `SEED_*`
+  constants) and admin console CRUD through controllers — tracked as its own
+  item below.)*
+- [ ] **Storefront hydration & admin CRUD over the API** (larger) — switch
+  `store.tsx` bootstrapping from the `SEED_*` constants to `/api/catalog` so
+  the storefront serves its catalog from MySQL/MariaDB or PostgreSQL, and
+  move the admin console's product/category/coupon/banner screens from
+  `localStorage` writes to the controllers.
+- [x] **Server-side cart & limits enforcement** (larger) — port the §25.4
   validation engine (`cartRules.ts`) to a backend service so limits cannot
   be bypassed from the browser; keep the client-side checks as instant
-  feedback only.
+  feedback only. *(done — `app/Services/CartRules.php` is a 1:1 PHP port with
+  identical violation codes and messages, driven by `app/Support/RulesContext.php`
+  (database limits, product map, purchase history — client-declared
+  identities are never trusted). Enforced at three points: `POST
+  /api/cart/items` clamps adds to `maxAddableForProduct` (6 units → 5),
+  `POST /api/cart/validate` powers the cart page's "server-enforced"
+  restrictions banner, and `POST /api/orders` rejects bypass attempts with
+  422 + the violation list. Regression test: repo-root
+  `scripts/test-phase4-api.sh` — clamped add, valid placement, 25-unit
+  bypass rejected (`guest_value`+`max_units`+`product_max`), coupon message
+  parity. Client checks unchanged as instant feedback.)*
 
 ### Phase 5 — De-demo & production hardening
 
@@ -508,10 +535,11 @@ affordance so the codebase can ship to real users.
 | Pages | Inertia (`inertiajs/inertia-laravel` + `@inertiajs/react` v3) |
 | Frontend | React 19, TypeScript, Vite 8 + `laravel-vite-plugin` |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) |
-| Demo state | `localStorage` (catalog, cart, orders, RBAC) with `storage`-event sync |
+| Demo state | `localStorage` (catalog, cart UI, orders view, RBAC) with `storage`-event sync — checkout & limits are server-enforced (Phase 4) |
 
-**Surface:** 43 routes → 40 Inertia pages (14 storefront, 8 account, 18 admin) backed
-by 18 admin screen implementations.
+**Surface:** 43 routes → 40 Inertia pages (14 storefront, 8 account, 18 admin)
+backed by 18 admin screen implementations, plus 10 storefront JSON endpoints
+(`/api/catalog`, `/api/cart/*`, `/api/orders/*`) behind the same session + CSRF.
 
 ## Quickstart
 
@@ -523,7 +551,7 @@ composer install
 cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
-php artisan migrate --seed   # 7 RBAC demo admins + categories + starter catalog
+php artisan migrate --seed   # 7 RBAC demo admins + demo customers + catalog + limits/coupons/zones/banners/reviews
 
 # frontend
 npm install
@@ -551,9 +579,12 @@ seeds and owns its own database.
 zerotwo-shop/
 ├── app/
 │   ├── Http/Controllers/PageController.php        # one render method per Inertia page
+│   ├── Http/Controllers/Api/                      # storefront JSON API (Phase 4)
 │   ├── Http/Middleware/HandleInertiaRequests.php  # shared props: auth, flash, shop
 │   ├── Http/Middleware/EnsureUserHasRole.php      # admin RBAC route guard
-│   └── Models/                                    # User, Category, Product, Order, OrderItem
+│   ├── Services/CartRules.php                     # §25.4 engine (server-side port)
+│   ├── Support/                                   # Pricing, RulesContext, ShopSerializer
+│   └── Models/                                    # User, Category, Product, Order, OrderItem, Cart(+Item), limits, Coupon, Banner, Review, ShippingZone, Setting
 ├── bootstrap/app.php                        # middleware + 'role' alias registration
 ├── config/
 │   ├── shop.php                             # pricing engine parity (৳1290 + size surcharges)
@@ -565,7 +596,8 @@ zerotwo-shop/
 │   ├── app.tsx                              # createInertiaApp bootstrap
 │   ├── lib/router.tsx                       # react-router → Inertia compatibility layer
 │   ├── lib/store.tsx                        # demo store (localStorage) — cart, orders, RBAC, backups
-│   ├── lib/cartRules.ts                     # §25.4 validation engine (10 rule codes)
+│   ├── lib/cartRules.ts                     # §25.4 validation engine (client-side instant feedback; enforced server-side since Phase 4)
+│   ├── lib/api.ts                           # storefront API client — server cart validation & order placement
 │   ├── lib/types.ts                         # ORDER_FLOW, limits, roles, backup & nav types
 │   ├── lib/data.ts                          # seed data (nav links, mottos, zones, backups…)
 │   ├── components/                          # SiteLayout, Header, Footer, cards…

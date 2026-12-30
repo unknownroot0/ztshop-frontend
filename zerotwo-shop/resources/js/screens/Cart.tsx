@@ -1,9 +1,10 @@
-import {  useMemo, useState  } from 'react'
+import {  useEffect, useMemo, useState  } from 'react'
 import { Link } from '../lib/router'
-import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, Printer, Tag, ShieldAlert } from 'lucide-react'
+import { Trash2, Minus, Plus, ShoppingBag, ArrowRight, Printer, Tag, ShieldAlert, ServerCog } from 'lucide-react'
 import { useStore } from '../lib/store'
 import { bdt, lineTotal, cx } from '../lib/utils'
 import { validateCart, maxAddableForProduct, type CartContext } from '../lib/cartRules'
+import { serverValidateCart } from '../lib/api'
 import ProductVisual from '../components/ProductVisual'
 import { ConfirmDialog } from '../components/ui'
 
@@ -19,6 +20,21 @@ export default function Cart() {
   /* §25.4 — live cart validation (recomputed on every cart/limits change) */
   const ctx: CartContext = { limits, productLimits, customerLimits, products, settings, session, orders, cart }
   const validation = useMemo(() => validateCart(ctx), [cart, limits, productLimits, customerLimits, session, orders, products, settings])
+
+  /* Phase 4 — the authoritative verdict comes from the server rules engine
+     (database limits + purchase history). Client checks stay as instant
+     feedback; when the API is unreachable we fall back to the client verdict. */
+  const [serverVerdict, setServerVerdict] = useState<{ ok: boolean; violations: typeof validation.violations } | null>(null)
+  useEffect(() => {
+    let live = true
+    const t = setTimeout(async () => {
+      const v = await serverValidateCart(cart)
+      if (live) setServerVerdict(v)
+    }, 500)
+    return () => { live = false; clearTimeout(t) }
+  }, [cart])
+  const violations = serverVerdict ? (serverVerdict.ok ? [] : serverVerdict.violations) : validation.violations
+  const serverEnforced = serverVerdict !== null
 
   const activeCoupons = coupons.filter((c) => c.active)
   /* Phase 1 — the coupon lives in the store now, so it survives navigation/reload. */
@@ -62,13 +78,13 @@ export default function Cart() {
       <p className="mt-2 text-sm text-neutral-400">{cart.reduce((s, c) => s + c.qty, 0)} item(s) · prices include size surcharges and print fees</p>
 
       {/* §25.4 — validation warnings (rules changed or limits exceeded; items are never auto-deleted) */}
-      {validation.violations.length > 0 && (
+      {violations.length > 0 && (
         <div className="mt-6 border border-amber-500/40 bg-amber-500/10 p-4">
           <div className="flex items-center gap-2 font-cond text-sm font-semibold uppercase tracking-widest text-amber-400">
-            <ShieldAlert size={16} /> Cart restrictions ({validation.violations.length})
+            {serverEnforced ? <ServerCog size={16} /> : <ShieldAlert size={16} />} Cart restrictions ({violations.length}){serverEnforced && ' · server-enforced'}
           </div>
           <ul className="mt-2.5 space-y-1.5 text-sm text-amber-200/90">
-            {validation.violations.map((v, i) => (
+            {violations.map((v, i) => (
               <li key={i}>· {v.message}</li>
             ))}
           </ul>
@@ -100,7 +116,7 @@ export default function Cart() {
               const max = maxAddableForProduct(p, ctx)
               // max = additional units addable; the line is capped only when none remain (§25.2/§25.4).
               const lineHasMax = max !== null && max === 0
-              const flagged = validation.violations.some((v) => v.productId === p.id)
+              const flagged = violations.some((v) => v.productId === p.id)
               const perLineMax = max !== null ? item.qty + max : null
               return (
                 <div key={`${item.productId}-${item.size}-${item.version}-${idx}`} className={cx('card flex flex-col gap-4 p-4 sm:flex-row sm:items-center', flagged && 'border-amber-500/40')}>

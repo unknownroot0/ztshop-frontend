@@ -42,6 +42,7 @@ return new class extends Migration
             $table->unsignedInteger('unit_price')->default(0);
             $table->string('custom_name')->nullable();
             $table->string('custom_number', 4)->nullable();
+            $table->timestamps();
         });
     }
 

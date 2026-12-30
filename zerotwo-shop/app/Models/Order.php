@@ -21,6 +21,10 @@ class Order extends Model
         'address',
         'payment',
         'timeline',
+        'notes',
+        'zone',
+        'invoice_no',
+        'manual',
     ];
 
     protected function casts(): array
@@ -32,6 +36,7 @@ class Order extends Model
             'discount' => 'integer',
             'shipping' => 'integer',
             'total' => 'integer',
+            'manual' => 'boolean',
         ];
     }
 

@@ -18,6 +18,7 @@ class User extends Authenticatable
         'phone',
         'password',
         'role',          // customer | admin
+        'group',         // §25.3 purchase segment: retail | wholesale | vip
         'admin_role',    // super_admin, store_manager, ... (see config/roles.php)
         'admin_status',  // active | suspended
         'addresses',

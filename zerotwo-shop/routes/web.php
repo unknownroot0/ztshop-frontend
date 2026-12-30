@@ -1,7 +1,33 @@
 <?php
 
+use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Storefront API (Phase 4 real data layer) — session-based JSON endpoints.
+| Same 'web' middleware group → sessions, CSRF and cookies work with the
+| Inertia frontend; the §25.4 rules engine enforces all cart limits here.
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('api')->name('api.')->group(function () {
+    Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog');
+
+    Route::get('/cart', [CartController::class, 'show'])->name('cart.show');
+    Route::post('/cart/items', [CartController::class, 'add'])->name('cart.add');
+    Route::patch('/cart/items/{id}', [CartController::class, 'update'])->name('cart.update');
+    Route::delete('/cart/items/{id}', [CartController::class, 'remove'])->name('cart.remove');
+    Route::post('/cart/clear', [CartController::class, 'clear'])->name('cart.clear');
+    Route::post('/cart/validate', [CartController::class, 'validate'])->name('cart.validate');
+
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+    Route::get('/orders/{number}', [OrderController::class, 'show'])->where('number', '[A-Z0-9\-]+')->name('orders.show');
+});
 
 /*
 |--------------------------------------------------------------------------

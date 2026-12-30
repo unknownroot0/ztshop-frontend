@@ -31,6 +31,8 @@ class Product extends Model
         'sizes',
         'description',
         'season',
+        'discount_pct',
+        'size_stock',
     ];
 
     protected function casts(): array
@@ -38,6 +40,7 @@ class Product extends Model
         return [
             'kit' => 'array',
             'sizes' => 'array',
+            'size_stock' => 'array',
             'is_jersey' => 'boolean',
             'featured' => 'boolean',
             'trending' => 'boolean',
