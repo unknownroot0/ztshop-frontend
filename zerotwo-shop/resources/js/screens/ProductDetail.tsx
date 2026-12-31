@@ -372,7 +372,6 @@ export default function ProductDetail() {
                   <li>· Outside Dhaka: ৳{settings.shipOutside} — 2–4 days via Steadfast.</li>
                   <li>· Free shipping on orders over {bdt(settings.freeShipOver)}.</li>
                   <li>· Unprinted items: 7-day exchange with tags intact. Customized items: defect-only exchange.</li>
-                  <li>· This is a design prototype — checkout and payments are demonstration flows.</li>
                 </ul>
               )}
             </div>

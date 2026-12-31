@@ -4,12 +4,12 @@ import type {
   Product, User, CartItem, Order, OrderItem, Coupon, Settings, Review, Banner, LogEntry, Address, Category, AdminRole, AdminSection,
   AppliedCoupon,
   ProductLimit, CustomerLimitOverride, PurchaseLimitsConfig, NavLinkT, Motto, HomeSection, ShipZone,
-  CustomRole, PermissionMatrix, LoginEvent, BackupDestination, BackupJob, BackupRun, BackupLimits,
+  CustomRole, PermissionMatrix, LoginEvent,
 } from './types'
 import {
-  PRODUCTS, SEED_REVIEWS, SEED_COUPONS, SEED_SETTINGS, SEED_BANNERS, SEED_USERS, SEED_ORDERS, SEED_LOGS, ROLE_PERMISSIONS,
+  PRODUCTS, SEED_REVIEWS, SEED_COUPONS, SEED_SETTINGS, SEED_BANNERS, SEED_ORDERS, ROLE_PERMISSIONS,
   SEED_LIMITS, SEED_PRODUCT_LIMITS, SEED_NAV_LINKS, SEED_MOTTOS, SEED_HOME_SECTIONS, SEED_SHIP_ZONES,
-  SEED_LOGIN_HISTORY, SEED_BACKUP_DESTINATIONS, SEED_BACKUP_JOBS, SEED_BACKUP_RUNS, SEED_BACKUP_LIMITS, ADMIN_ROLES,
+  ADMIN_ROLES,
 } from './data'
 import { uid, nextOrderId, lineTotal } from './utils'
 import { maxAddableForProduct, type AddResult } from './cartRules'
@@ -40,8 +40,7 @@ const LOG_ACTION_SECTIONS: [RegExp, AdminSection][] = [
   [/^settings|^store\.|^variations/, 'settings'],
   [/^limits/, 'limits'],
   [/^customer\./, 'customers'],
-  [/^admin\.|^user\.|^permissions\.|^role\./, 'users'],
-  [/^backup/, 'backups'],
+  [/^admin\.|^user\.|^permissions\.|^role\.|^install\./, 'users'],
 ]
 
 export interface Toast { id: string; msg: string; kind: 'ok' | 'warn' | 'info' }
@@ -81,6 +80,8 @@ interface Store {
   session: User | null
   login: (email: string, password: string, method?: 'admin' | 'storefront') => { ok: boolean; error?: string }
   register: (name: string, email: string, phone: string, password: string) => { ok: boolean; error?: string }
+  /** Phase 5 first-run setup — creates the bootstrap Super Admin when no accounts exist and signs it in. */
+  bootstrapAdmin: (name: string, email: string, password: string) => { ok: boolean; error?: string }
   logout: () => void
   updateProfile: (patch: Partial<User>) => void
   addUser: (u: User) => void
@@ -152,18 +153,6 @@ interface Store {
   loginHistory: LoginEvent[]
   recordLogin: (email: string, ok: boolean, method: 'admin' | 'storefront') => void
   clearLoginHistory: () => void
-  // backup management (Phase 4 — simulated in browser state)
-  backupDestinations: BackupDestination[]
-  saveBackupDestination: (d: BackupDestination) => void
-  deleteBackupDestination: (id: string) => void
-  testBackupDestination: (id: string) => void
-  backupJobs: BackupJob[]
-  saveBackupJob: (j: BackupJob) => void
-  deleteBackupJob: (id: string) => void
-  runBackup: (jobId: string) => void
-  backupRuns: BackupRun[]
-  backupLimits: BackupLimits
-  updateBackupLimits: (patch: Partial<BackupLimits>) => void
   // toasts
   toasts: Toast[]
   toast: (msg: string, kind?: Toast['kind']) => void
@@ -185,7 +174,6 @@ const LS = {
   limits: 'zt_limits', productLimits: 'zt_plimits', customerLimits: 'zt_climits',
   navLinks: 'zt_nav', mottos: 'zt_mottos', homeSections: 'zt_home_sections', shipZones: 'zt_ship_zones',
   permissions: 'zt_permissions', customRoles: 'zt_roles', loginHistory: 'zt_login_history',
-  backupDestinations: 'zt_backup_dests', backupJobs: 'zt_backup_jobs', backupRuns: 'zt_backup_runs', backupLimits: 'zt_backup_limits',
   coupon: 'zt_coupon',
 }
 
@@ -213,7 +201,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [customerLimits, setCustomerLimits] = useState<Record<string, CustomerLimitOverride>>(() => load(LS.customerLimits, {}))
   const [cart, setCart] = useState<CartItem[]>(() => load(LS.cart, []))
   const [wishlist, setWishlist] = useState<string[]>(() => load(LS.wishlist, []))
-  const [users, setUsers] = useState<User[]>(() => load(LS.users, SEED_USERS))
+  /* Phase 5 de-demo — no accounts ship with the app. The first visitor of
+     /admin creates the bootstrap Super Admin (AdminLayout setup screen);
+     customers self-register; further admins come from the invite flow. */
+  const [users, setUsers] = useState<User[]>(() => load(LS.users, []))
   const [sessionId, setSessionId] = useState<string | null>(() => load(LS.session, null))
   const [orders, setOrders] = useState<Order[]>(() => load(LS.orders, SEED_ORDERS))
   const [coupons, setCoupons] = useState<Coupon[]>(() => load(LS.coupons, SEED_COUPONS))
@@ -236,12 +227,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return { ...ROLE_PERMISSIONS, ...(saved ?? {}) }
   })
   const [customRoles, setCustomRoles] = useState<CustomRole[]>(() => load(LS.customRoles, []))
-  const [loginHistory, setLoginHistory] = useState<LoginEvent[]>(() => load(LS.loginHistory, SEED_LOGIN_HISTORY))
-  const [backupDestinations, setBackupDestinations] = useState<BackupDestination[]>(() => load(LS.backupDestinations, SEED_BACKUP_DESTINATIONS))
-  const [backupJobs, setBackupJobs] = useState<BackupJob[]>(() => load(LS.backupJobs, SEED_BACKUP_JOBS))
-  const [backupRuns, setBackupRuns] = useState<BackupRun[]>(() => load(LS.backupRuns, SEED_BACKUP_RUNS))
-  const [backupLimits, setBackupLimits] = useState<BackupLimits>(() => load(LS.backupLimits, SEED_BACKUP_LIMITS))
-  const [logs, setLogs] = useState<LogEntry[]>(() => load(LS.logs, SEED_LOGS))
+  const [loginHistory, setLoginHistory] = useState<LoginEvent[]>(() => load(LS.loginHistory, []))
+  const [logs, setLogs] = useState<LogEntry[]>(() => load(LS.logs, []))
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => load(LS.adminUnlocked, false))
   const [recent, setRecent] = useState<string[]>(() => load(LS.recent, []))
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -266,10 +253,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => save(LS.permissions, permissions), [permissions])
   useEffect(() => save(LS.customRoles, customRoles), [customRoles])
   useEffect(() => save(LS.loginHistory, loginHistory), [loginHistory])
-  useEffect(() => save(LS.backupDestinations, backupDestinations), [backupDestinations])
-  useEffect(() => save(LS.backupJobs, backupJobs), [backupJobs])
-  useEffect(() => save(LS.backupRuns, backupRuns), [backupRuns])
-  useEffect(() => save(LS.backupLimits, backupLimits), [backupLimits])
 
   // §25.4 — restrictions update immediately when an admin changes settings in
   // another tab: re-read the limit keys from localStorage on `storage` events.
@@ -443,20 +426,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const inWishlist = (id: string) => wishlist.includes(id)
 
   // ---------- auth ----------
-  const simIp = () => `103.${Math.floor(Math.random() * 200 + 20)}.${Math.floor(Math.random() * 240 + 10)}.${Math.floor(Math.random() * 240 + 10)}`
+  /* Phase 5 de-demo — login history and activity logs record the client's REAL
+     IP address, resolved once per session from the backend (`/api/client-info`,
+     i.e. the server's view of the caller — no more browser-generated IPs). */
+  const ipRef = useRef<string>('unresolved')
+  useEffect(() => {
+    fetch('/api/client-info').then((r) => r.json())
+      .then((d) => { if (d?.ip) ipRef.current = String(d.ip) })
+      .catch(() => { /* keep 'unresolved' — offline dev server */ })
+  }, [])
 
   const login = (email: string, password: string, method: 'admin' | 'storefront' = 'storefront') => {
     const u = users.find((x) => x.email.toLowerCase() === email.toLowerCase().trim())
     if (!u) {
-      setLoginHistory((prev) => [{ id: uid('lh-'), email, ts: new Date().toISOString(), ip: simIp(), ok: false, method }, ...prev].slice(0, 100))
+      setLoginHistory((prev) => [{ id: uid('lh-'), email, ts: new Date().toISOString(), ip: ipRef.current, ok: false, method }, ...prev].slice(0, 100))
       return { ok: false, error: 'No account found with this email.' }
     }
     if (u.password !== password) {
-      setLoginHistory((prev) => [{ id: uid('lh-'), email: u.email, ts: new Date().toISOString(), ip: simIp(), ok: false, method }, ...prev].slice(0, 100))
+      setLoginHistory((prev) => [{ id: uid('lh-'), email: u.email, ts: new Date().toISOString(), ip: ipRef.current, ok: false, method }, ...prev].slice(0, 100))
       return { ok: false, error: 'Incorrect password.' }
     }
     setSessionId(u.id)
-    setLoginHistory((prev) => [{ id: uid('lh-'), email: u.email, ts: new Date().toISOString(), ip: simIp(), ok: true, method }, ...prev].slice(0, 100))
+    setLoginHistory((prev) => [{ id: uid('lh-'), email: u.email, ts: new Date().toISOString(), ip: ipRef.current, ok: true, method }, ...prev].slice(0, 100))
     return { ok: true }
   }
   const register = (name: string, email: string, phone: string, password: string) => {
@@ -468,6 +459,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return { ok: true }
   }
   const logout = () => setSessionId(null)
+  /* Phase 5 — first-run bootstrap: when no accounts exist at all, the first
+     /admin visitor creates the owning Super Admin and lands in the console. */
+  const bootstrapAdmin = (name: string, email: string, password: string) => {
+    if (users.length > 0) return { ok: false, error: 'Accounts already exist — sign in instead.' }
+    if (!name.trim()) return { ok: false, error: 'Full name is required.' }
+    if (!/\S+@\S+\.\S+/.test(email.trim())) return { ok: false, error: 'Enter a valid email address.' }
+    if (password.length < 8) return { ok: false, error: 'Password must be at least 8 characters.' }
+    const u: User = {
+      id: uid('u-'), name: name.trim(), email: email.trim(), phone: '', password,
+      role: 'admin', adminRole: 'super_admin', adminStatus: 'active', addresses: [], createdAt: new Date().toISOString(),
+    }
+    setUsers((prev) => [...prev, u])
+    setSessionId(u.id)
+    setLogs((prev) => [{
+      id: uid('l-'), ts: new Date().toISOString(), user: u.email, role: 'Super Admin', section: 'users',
+      action: 'install.bootstrap', detail: 'Bootstrap Super Admin created — store owner account',
+      target: u.email, severity: 'success', ip: ipRef.current,
+    }, ...prev])
+    return { ok: true }
+  }
   const updateProfile = (patch: Partial<User>) =>
     setUsers((prev) => prev.map((u) => (u.id === sessionId ? { ...u, ...patch } : u)))
   const addUser = (u: User) => setUsers((prev) => [...prev, u])
@@ -596,7 +607,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const deleteShipZone = (id: string) => setShipZones((prev) => prev.filter((x) => x.id !== id))
 
   // ---------- logs (Activity log 2.0) ----------
-  // Auto-captures actor context (user, role, section, simulated IP) so call
+  // Auto-captures actor context (user, role, section, real client IP) so call
   // sites only pass what is specific to the action: `addLog(action, detail,
   // { target, severity, changes, meta })`. Section derives from the action
   // prefix. Old localStorage entries without the new fields keep rendering.
@@ -604,52 +615,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setLogs((prev) => [{
       id: uid('l-'),
       ts: new Date().toISOString(),
-      user: session?.email ?? 'admin@zerotwoshop.com',
+      user: session?.email ?? 'system',
       role: roleLabelOf(adminRole),
       action,
       detail,
       section: LOG_ACTION_SECTIONS.find(([re]) => re.test(action))?.[1],
-      ip: simIp(),
+      ip: ipRef.current,
       ...extra,
     }, ...prev].slice(0, 200))
   const clearLogs = () => setLogs([])
 
   // ---------- login history (Phase 4) ----------
   const recordLogin = (email: string, ok: boolean, method: 'admin' | 'storefront') =>
-    setLoginHistory((prev) => [{ id: uid('lh-'), email, ts: new Date().toISOString(), ip: simIp(), ok, method }, ...prev].slice(0, 100))
+    setLoginHistory((prev) => [{ id: uid('lh-'), email, ts: new Date().toISOString(), ip: ipRef.current, ok, method }, ...prev].slice(0, 100))
   const clearLoginHistory = () => setLoginHistory([])
-
-  // ---------- backup management (Phase 4, simulated) ----------
-  const saveBackupDestination = (d: BackupDestination) =>
-    setBackupDestinations((prev) => (prev.some((x) => x.id === d.id) ? prev.map((x) => (x.id === d.id ? d : x)) : [...prev, d]))
-  const deleteBackupDestination = (id: string) => {
-    setBackupDestinations((prev) => prev.filter((x) => x.id !== id))
-    setBackupJobs((prev) => prev.map((j) => (j.destinationId === id ? { ...j, destinationId: '', active: false } : j)))
-  }
-  const testBackupDestination = (id: string) =>
-    setBackupDestinations((prev) => prev.map((d) => (d.id === id ? { ...d, lastTestOk: true, lastTestAt: new Date().toISOString() } : d)))
-  const saveBackupJob = (j: BackupJob) =>
-    setBackupJobs((prev) => (prev.some((x) => x.id === j.id) ? prev.map((x) => (x.id === j.id ? j : x)) : [...prev, j]))
-  const deleteBackupJob = (id: string) => {
-    setBackupJobs((prev) => prev.filter((x) => x.id !== id))
-    setBackupRuns((prev) => prev.filter((r) => r.jobId !== id))
-  }
-  const runBackup = (jobId: string) => {
-    const job = backupJobs.find((j) => j.id === jobId)
-    const dest = backupDestinations.find((d) => d.id === job?.destinationId)
-    if (!job || !dest) return
-    const base = job.scope === 'database' ? 13.4 : job.scope === 'media' ? 86 : 118
-    const type: BackupRun['type'] = job.incremental ? 'incremental' : 'full'
-    const size = Math.round((job.incremental ? base * 0.18 : base) * (job.compression === 'gzip' ? 0.42 : 1) * 10) / 10
-    const run: BackupRun = {
-      id: uid('br-'), jobId: job.id, jobName: job.name, startedAt: new Date().toISOString(),
-      sizeMb: size, type, result: 'ok', destination: dest.name,
-    }
-    setBackupRuns((prev) => [run, ...prev].slice(0, 50))
-    setBackupJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, lastRunAt: run.startedAt, lastResult: 'ok' } : j)))
-    addLog('backup.run', `${job.name} → ${dest.name} (${type}, ${size} MB)`, { target: job.name, severity: 'success', meta: { destination: dest.name, type, sizeMb: size, scope: job.scope } })
-  }
-  const updateBackupLimits = (patch: Partial<BackupLimits>) => setBackupLimits((prev) => ({ ...prev, ...patch }))
 
   // ---------- recently viewed ----------
   const pushRecent = (id: string) =>
@@ -690,7 +669,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     limits, updateLimits, productLimits, setProductLimit, customerLimits, setCustomerLimit, resetLimits,
     cart, addToCart, updateCartQty, removeCartItem, clearCart, cartCount, cartSubtotal,
     wishlist, toggleWishlist, inWishlist,
-    users, session, login, register, logout, updateProfile, addUser, updateUser, deleteUser,
+    users, session, login, register, bootstrapAdmin, logout, updateProfile, addUser, updateUser, deleteUser,
     addAddress, deleteAddress, setDefaultAddress, changePassword,
     adminRole, canAccess,
     permissions, updateRolePermissions, resetPermissions, customRoles, saveCustomRole, deleteCustomRole, roleLabelOf,
@@ -709,9 +688,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     shipZones, saveShipZone, deleteShipZone,
     logs, addLog, clearLogs,
     loginHistory, recordLogin, clearLoginHistory,
-    backupDestinations, saveBackupDestination, deleteBackupDestination, testBackupDestination,
-    backupJobs, saveBackupJob, deleteBackupJob, runBackup,
-    backupRuns, backupLimits, updateBackupLimits,
     toasts, toast,
     recent, pushRecent,
     adminUnlocked, unlockAdmin: () => setAdminUnlocked(true),

@@ -369,7 +369,7 @@ export default function AdminLimits() {
           <li>· Customer-specific restrictions override group and global limits.</li>
           <li>· Cart limits are enforced before checkout on the storefront.</li>
           <li>· Changing limits never deletes existing cart items — the storefront shows validation warnings instead.</li>
-          <li>· All configuration is demo data stored in this browser only.</li>
+          <li>· Limits are enforced server-side at add-to-cart, cart validation and order placement (§25.4).</li>
         </ul>
         <p className="mt-4 border border-dashed border-line bg-panel/40 p-3 text-xs text-neutral-500">
           Storefront enforcement (cart caps, quantity validation and checkout blocking) is live — see the warning banner in the cart and the checkout gate (§25.4).
@@ -381,7 +381,7 @@ export default function AdminLimits() {
         onClose={() => setConfirmReset(false)}
         onConfirm={doReset}
         title="Reset all purchase limits?"
-        message="Global cart limits, per-product rules and customer overrides return to the demo defaults seeded with the prototype."
+        message="Global cart limits, per-product rules and customer overrides return to the seeded defaults."
         confirmLabel="Reset limits"
       />
     </div>

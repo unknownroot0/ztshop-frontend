@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\ClientInfoController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('api')->name('api.')->group(function () {
     Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog');
+    Route::get('/client-info', [ClientInfoController::class, 'show'])->name('client-info');
 
     Route::get('/cart', [CartController::class, 'show'])->name('cart.show');
     Route::post('/cart/items', [CartController::class, 'add'])->name('cart.add');
@@ -93,7 +95,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::get('/settings', [PageController::class, 'adminSettings'])->name('settings');
     Route::get('/users', [PageController::class, 'adminUsers'])->name('users');
     Route::get('/logs', [PageController::class, 'adminLogs'])->name('logs');
-    Route::get('/backups', [PageController::class, 'adminBackups'])->name('backups');
 });
 
 Route::fallback([PageController::class, 'notFound']);

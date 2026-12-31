@@ -22,11 +22,11 @@ export default function Password() {
   return (
     <div className="card max-w-lg p-6 md:p-8">
       <h2 className="font-display text-xl">PASSWORD SETTINGS</h2>
-      <p className="mt-1 flex items-center gap-2 text-sm text-neutral-400"><KeyRound size={14} className="text-zred" /> Demo account — data stays in your browser.</p>
+      <p className="mt-1 flex items-center gap-2 text-sm text-neutral-400"><KeyRound size={14} className="text-zred" /> Changing your password takes effect immediately.</p>
       <form onSubmit={submit} className="mt-6 grid gap-4">
         <div>
           <label className="mb-1.5 block text-xs text-neutral-500">Current password</label>
-          <input value={form.current} onChange={(e) => set({ current: e.target.value })} type="password" className="field" placeholder="demo123" />
+          <input value={form.current} onChange={(e) => set({ current: e.target.value })} type="password" className="field" placeholder="Current password" />
         </div>
         <div>
           <label className="mb-1.5 block text-xs text-neutral-500">New password</label>

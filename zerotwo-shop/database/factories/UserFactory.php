@@ -11,11 +11,6 @@ use Illuminate\Support\Str;
  */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
-    protected static ?string $password;
-
     public function definition(): array
     {
         return [
@@ -23,7 +18,10 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'phone' => fake()->phoneNumber(),
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
+            /* Phase 5 de-demo — every seeded account gets a random password that
+               is never displayed or published; real access is created through
+               the admin setup / invite flow instead of known demo credentials. */
+            'password' => Hash::make(Str::random(24)),
             'role' => 'customer',
             'remember_token' => Str::random(10),
         ];

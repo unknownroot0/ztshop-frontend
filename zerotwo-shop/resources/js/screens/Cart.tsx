@@ -220,7 +220,7 @@ export default function Cart() {
               <button disabled className="btn btn-red mt-6 w-full !py-4 cursor-not-allowed opacity-50">Checkout blocked — resolve restrictions above</button>
             )}
             <p className="mt-3 text-center text-[11px] leading-relaxed text-neutral-500">
-              Demonstration checkout — no real payment is processed.
+              Cash on Delivery — pay when your kit arrives.
             </p>
           </div>
         </aside>

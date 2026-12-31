@@ -3,7 +3,7 @@ import { NavLink, Link, Navigate, useLocation, DocumentTitle } from '../../lib/r
 import {
   LayoutDashboard, Package, Shapes, SlidersVertical, Boxes, ShoppingCart, Users, TicketPercent,
   Image, Star, Mail, Truck, CreditCard, Settings, UserCog, ScrollText, LogOut, Store as StoreIcon,
-  ChevronRight, ShieldAlert, Lock, Gauge, DatabaseBackup, Search,
+  ChevronRight, ShieldAlert, Lock, Gauge, Search,
 } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { cx } from '../../lib/utils'
@@ -31,18 +31,58 @@ const NAV: { to: string; end?: boolean; label: string; icon: React.ElementType; 
   { to: '/admin/settings', label: 'Store Settings', icon: Settings, section: 'settings' },
   { to: '/admin/users', label: 'Admin Users', icon: UserCog, section: 'users' },
   { to: '/admin/logs', label: 'Activity Logs', icon: ScrollText, section: 'logs' },
-  { to: '/admin/backups', label: 'Backup Management', icon: DatabaseBackup, section: 'backups' },
 ]
 
-const DEMO_ACCOUNTS = [
-  { email: 'admin@zerotwoshop.com', role: 'Super Admin' },
-  { email: 'manager@zerotwoshop.com', role: 'Store Manager' },
-  { email: 'catalog@zerotwoshop.com', role: 'Product Manager' },
-  { email: 'orders@zerotwoshop.com', role: 'Order Manager' },
-  { email: 'content@zerotwoshop.com', role: 'Content Editor' },
-  { email: 'support@zerotwoshop.com', role: 'Support Agent' },
-  { email: 'viewer@zerotwoshop.com', role: 'Viewer' },
-]
+function AdminSetup() {
+  /* Phase 5 first-run setup — no accounts ship with the app, so the very
+     first visitor of /admin creates the owning Super Admin (WordPress-style
+     install.php semantics) and lands straight in the console. */
+  const { bootstrapAdmin, toast } = useStore()
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const r = bootstrapAdmin(name, email, password)
+    if (!r.ok) { setError(r.error ?? 'Setup failed'); return }
+    toast('Admin account created — welcome to ZeroTwo')
+  }
+
+  return (
+    <div className="grid min-h-screen place-items-center bg-ink px-4">
+      <div className="w-full max-w-md">
+        <Link to="/" className="mb-8 flex items-center justify-center gap-2.5">
+          <span className="grid h-10 w-10 place-items-center bg-zred font-display text-xl">Z2</span>
+          <span className="leading-none">
+            <span className="block font-display text-xl">ZERO TWO</span>
+            <span className="block font-cond text-[10px] font-semibold uppercase tracking-[0.42em] text-zred">Admin Console</span>
+          </span>
+        </Link>
+        <form onSubmit={submit} className="card p-7">
+          <h1 className="h-display text-2xl">Create Your <span className="text-zred">Admin Account</span></h1>
+          <p className="mt-2 text-sm text-neutral-400">
+            First run — this store has no accounts yet. The account you create here is the
+            owning Super Admin; further team accounts can be invited from Admin Users.
+          </p>
+          <div className="mt-6 space-y-4">
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" className="field" required />
+            <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="Admin email" className="field" required />
+            <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" placeholder="Password (min 8 characters)" minLength={8} className="field" required />
+            {error && <p className="border border-zred/40 bg-zred/10 p-3 text-sm text-zred">{error}</p>}
+            <button className="btn btn-red w-full !py-3.5">Create admin &amp; open console</button>
+          </div>
+          <p className="mt-4 text-[11px] leading-relaxed text-neutral-600">
+            Keep the password private — it is not displayed anywhere again. Customers register
+            through the storefront instead.
+          </p>
+          <Link to="/" className="mt-5 block text-center text-xs text-neutral-500 hover:text-zred">← Back to storefront</Link>
+        </form>
+      </div>
+    </div>
+  )
+}
 
 function AdminLogin() {
   const { login, users, toast } = useStore()
@@ -77,22 +117,6 @@ function AdminLogin() {
             {error && <p className="border border-zred/40 bg-zred/10 p-3 text-sm text-zred">{error}</p>}
             <button className="btn btn-red w-full !py-3.5">Enter Admin Panel</button>
           </div>
-          <div className="mt-5 border border-dashed border-zred/40 bg-zred/5 p-3.5 text-xs text-neutral-400">
-            Demo access — every role uses password <button type="button" onClick={() => { setEmail('admin@zerotwoshop.com'); setPassword('admin123') }} className="text-white underline underline-offset-4">admin123</button>. Sign in as:
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-              {DEMO_ACCOUNTS.map((a) => (
-                <button
-                  key={a.email}
-                  type="button"
-                  onClick={() => { setEmail(a.email); setPassword('admin123'); setError('') }}
-                  className="flex items-center justify-between border border-line bg-charcoal px-2.5 py-1.5 text-left text-[11px] transition-colors hover:border-zred/60"
-                >
-                  <span className="text-white">{a.role}</span>
-                  <span className="text-neutral-500">→</span>
-                </button>
-              ))}
-            </div>
-          </div>
           <Link to="/" className="mt-5 block text-center text-xs text-neutral-500 hover:text-zred">← Back to storefront</Link>
         </form>
       </div>
@@ -118,10 +142,11 @@ function AccessDenied({ section }: { section: AdminSection }) {
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { session, logout, toast, adminRole, canAccess, updateUser, addLog, roleLabelOf, customRoles } = useStore()
+  const { users, session, logout, toast, adminRole, canAccess, roleLabelOf } = useStore()
   const location = useLocation()
   const [jumpOpen, setJumpOpen] = useState(false)
 
+  if (users.length === 0) return <><DocumentTitle /><AdminSetup /></>
   if (!session) return <><DocumentTitle /><AdminLogin /></>
   if (session.role !== 'admin') return <Navigate to="/" replace />
   if (session.adminStatus === 'suspended') {
@@ -144,24 +169,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const requested = NAV.find((n) => n.to === location.pathname)
     ?? NAV.find((n) => location.pathname.startsWith(n.to) && n.to !== '/admin')
   const denied = requested && !canAccess(requested.section)
-
-  const switchRole = (role: string) => {
-    updateUser(session.id, { adminRole: role })
-    addLog('user.role_switch', `${session.email} switched demo role → ${roleLabelOf(role)}`)
-    toast(`Now viewing as ${roleLabelOf(role)}`, 'info')
-  }
-
-  /* built-in roles + admin-defined custom roles (Phase 4) */
-  const roleOptions: { id: string; label: string }[] = [
-    { id: 'super_admin', label: 'Super Admin' },
-    { id: 'store_manager', label: 'Store Manager' },
-    { id: 'product_manager', label: 'Product Manager' },
-    { id: 'order_manager', label: 'Order Manager' },
-    { id: 'content_editor', label: 'Content Editor' },
-    { id: 'support_agent', label: 'Support Agent' },
-    { id: 'viewer', label: 'Viewer (read-only)' },
-    ...customRoles.map((r) => ({ id: r.id, label: `${r.label} (custom)` })),
-  ]
 
   return (
     <div className="flex min-h-screen bg-ink">
@@ -195,16 +202,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               <item.icon size={15} /> {item.label}
             </NavLink>
           ))}
-          {NAV.length > allowedNav.length && (
-            <div className="mt-3 border-t border-dashed border-line px-3 pt-3">
-              <span className="font-cond text-[9px] uppercase tracking-[0.3em] text-neutral-600">Locked · {NAV.length - allowedNav.length} section{NAV.length - allowedNav.length > 1 ? 's' : ''}</span>
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {NAV.filter((n) => !canAccess(n.section)).map((n) => (
-                  <span key={n.to} className="chip bg-white/5 text-[9px] text-neutral-600 line-through">{n.label}</span>
-                ))}
-              </div>
-            </div>
-          )}
         </nav>
         <div className="border-t border-line p-4">
           <Link to="/" className="flex items-center gap-2 text-xs text-neutral-400 hover:text-zred"><StoreIcon size={14} /> View storefront</Link>
@@ -239,15 +236,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             >
               <Search size={14} />
             </button>
-            <span className="chip bg-emerald-500/15 text-emerald-400 max-lg:hidden"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400 pulse-dot" /> Live demo</span>
-            <select
-              value={adminRole}
-              onChange={(e) => switchRole(e.target.value)}
-              className="field !w-44 !py-1.5 text-xs max-lg:!w-32"
-              title="Demo role switcher — instantly preview the console as another role"
-            >
-              {roleOptions.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-            </select>
             <span className="hidden text-xs text-neutral-500 xl:block">{session.email}</span>
           </div>
         </header>
@@ -256,7 +244,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {denied ? <AccessDenied section={requested!.section} /> : children}
         </main>
         <footer className="border-t border-line px-6 py-4 text-xs text-neutral-600">
-          ZERO TWO SHOP admin prototype · all data is demonstration data stored in your browser.
+          ZERO TWO SHOP admin console · signed in as {session.email} ({roleLabelOf(adminRole)})
         </footer>
       </div>
       <QuickJump

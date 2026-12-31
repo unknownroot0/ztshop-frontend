@@ -8,13 +8,13 @@ import { Modal, PageHead, TH, TD, TableWrap, StatCard, ConfirmDialog, Field } fr
 
 const SECTION_ORDER: AdminSection[] = [
   'overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers',
-  'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs', 'backups',
+  'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs',
 ]
 
 const SHORT: Record<AdminSection, string> = {
   overview: 'OVW', products: 'PRD', categories: 'CAT', variations: 'PRC', inventory: 'INV', limits: 'LMT',
   orders: 'ORD', customers: 'CUS', coupons: 'CPN', banners: 'BAN', reviews: 'REV',
-  newsletter: 'NWS', shipping: 'SHP', payments: 'PAY', settings: 'SET', users: 'USR', logs: 'LOG', backups: 'BKP',
+  newsletter: 'NWS', shipping: 'SHP', payments: 'PAY', settings: 'SET', users: 'USR', logs: 'LOG',
 }
 
 const BUILTIN_ROLES: { id: AdminRole; label: string; short: string; desc: string }[] = ADMIN_ROLES
@@ -27,8 +27,8 @@ export default function AdminUsers() {
   } = useStore()
   const admins = users.filter((u) => u.role === 'admin')
   const [adding, setAdding] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', role: 'support_agent' as string })
-  const [formErrors, setFormErrors] = useState<{ name?: string; email?: string }>({})
+  const [form, setForm] = useState({ name: '', email: '', role: 'support_agent' as string, password: '' })
+  const [formErrors, setFormErrors] = useState<{ name?: string; email?: string; password?: string }>({})
   const [confirming, setConfirming] = useState<User | null>(null)
   const [editingRole, setEditingRole] = useState<CustomRole | null>(null)
   const [isNewRole, setIsNewRole] = useState(false)
@@ -56,6 +56,7 @@ export default function AdminUsers() {
     if (!form.email.trim()) errs.email = 'Email is required.'
     else if (!/\S+@\S+\.\S+/.test(email)) errs.email = 'Enter a valid email address.'
     else if (users.some((u) => u.email.toLowerCase() === email)) errs.email = 'This email already has an account.'
+    if (form.password.length < 8) errs.password = 'Set a temporary password of at least 8 characters.'
     setFormErrors(errs)
     if (Object.keys(errs).length > 0) return
     const u: User = {
@@ -63,7 +64,7 @@ export default function AdminUsers() {
       name: form.name.trim(),
       email,
       phone: '',
-      password: 'admin123',
+      password: form.password,
       role: 'admin',
       adminRole: form.role,
       adminStatus: 'active',
@@ -76,8 +77,8 @@ export default function AdminUsers() {
       severity: 'success',
       meta: { role: roleLabelOf(form.role), sections: permissions[form.role as AdminRole]?.length ?? 0 },
     })
-    toast(`${u.name} added as ${roleLabelOf(form.role)}`)
-    setForm({ name: '', email: '', role: 'support_agent' })
+    toast(`${u.name} added as ${roleLabelOf(form.role)} — share the temporary password with them privately`)
+    setForm({ name: '', email: '', role: 'support_agent', password: '' })
     setFormErrors({})
     setAdding(false)
   }
@@ -358,14 +359,6 @@ export default function AdminUsers() {
         </p>
       </div>
 
-      <div className="card flex items-start gap-3 p-5">
-        <ShieldAlert size={17} className="mt-0.5 shrink-0 text-amber-400" />
-        <div className="text-sm text-neutral-400">
-          <b className="text-white">Demo note:</b> role switching in the top bar instantly re-filters the console so you can test every role — including custom ones.
-          The demo Super Admin is admin@zerotwoshop.com (password admin123) — authentication is not real.
-        </div>
-      </div>
-
       {adding && (
         <Modal open onClose={() => { setAdding(false); setFormErrors({}) }} title="Invite Admin User">
           <div className="grid gap-4">
@@ -375,13 +368,15 @@ export default function AdminUsers() {
             <Field label="Email" required error={formErrors.email}>
               <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="Email" className="field" type="email" />
             </Field>
+            <Field label="Temporary password" required error={formErrors.password} hint="share it with the new admin privately — they change it after first sign-in">
+              <input value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Minimum 8 characters" className="field" type="password" minLength={8} />
+            </Field>
             <Field label="Assign role">
               <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} className="field">
                 {BUILTIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label} — {r.desc}</option>)}
                 {customRoles.map((r) => <option key={r.id} value={r.id}>{r.label} (custom) — {r.permissions.length} sections</option>)}
               </select>
             </Field>
-            <div className="flex items-center gap-2 text-xs text-neutral-500"><ShieldCheck size={13} className="text-zred" /> Demo password is admin123 · stored in this browser only.</div>
             <div className="flex gap-3">
               <button onClick={addAdmin} className="btn btn-red"><UserCog size={15} /> Create admin</button>
               <button onClick={() => { setAdding(false); setFormErrors({}) }} className="btn btn-ghost">Cancel</button>

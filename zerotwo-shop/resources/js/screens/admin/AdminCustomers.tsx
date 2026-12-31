@@ -149,7 +149,7 @@ export default function AdminCustomers() {
           <div className="mt-5 flex justify-between">
             <span className="flex items-center gap-2 text-xs text-neutral-500"><User size={13} /> Joined {formatDate(view.createdAt)}</span>
             <button
-              onClick={() => { toast('Demo panel — customer deletion disabled to protect demo data', 'warn'); setView(null) }}
+              onClick={() => { toast('Customer deletion is disabled in this build', 'warn'); setView(null) }}
               className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-zred"
             >
               <Trash2 size={13} /> Delete account

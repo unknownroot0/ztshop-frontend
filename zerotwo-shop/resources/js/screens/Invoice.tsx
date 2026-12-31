@@ -21,7 +21,7 @@ export default function Invoice() {
       <div className="mx-auto max-w-2xl px-4 py-24 text-center">
         <FileText size={48} className="mx-auto text-zred/40" />
         <h1 className="h-display mt-6 text-3xl">Invoice not found</h1>
-        <p className="mt-3 text-neutral-400">No order “{id}” exists in this browser’s demo data. Placed orders and manual admin orders are listed in Track Order and the admin console.</p>
+        <p className="mt-3 text-neutral-400">No order matching “{id}” was found. Placed orders and manual admin orders are listed in Track Order and the admin console.</p>
         <div className="mt-8 flex justify-center gap-3">
           <Link to="/track-order" className="btn btn-red">Track an order</Link>
           <Link to="/" className="btn btn-ghost">Back to storefront</Link>
@@ -144,7 +144,7 @@ export default function Invoice() {
           </p>
           <div className="flex flex-col items-end gap-2">
             <span className="border border-line bg-panel px-3 py-1.5 font-cond text-[10px] font-semibold uppercase tracking-widest text-neutral-400">
-              Demonstration only — not a tax invoice · no payment processed
+              Cash on Delivery — payable to the courier on arrival
             </span>
             <span className="num-font">{invoiceNo}</span>
           </div>

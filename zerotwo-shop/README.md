@@ -4,11 +4,13 @@ Premium football & cricket jersey e-commerce prototype for Bangladesh — a high
 black / charcoal / red storefront plus a full admin console, built on
 **Laravel 12 + Inertia v3 + React 19 + TypeScript + Tailwind CSS v4**.
 
-> **Demo project.** No real payments, emails or third-party integrations — catalog,
-> cart, orders and RBAC live in `localStorage` on top of demo seed data. All prices
-> in **৳ BDT**. The production path (real MySQL/MariaDB **or** PostgreSQL
-> persistence + full demo removal) is **Phase 4 & 5** of the improvement
-> roadmap below.
+> **Demo project.** No real payments or third-party integrations — Cash on
+> Delivery is the only live payment method (bKash / Nagad / card return when
+> their gateway integrations ship), and the storefront catalog still boots
+> from `SEED_*` demo constants until the last Phase 4 item lands. All prices
+> in **৳ BDT**. Persistence is real: MySQL/MariaDB **or** PostgreSQL (or the
+> sqlite demo default) via `.env`, with zero-touch bootstrap — Phase 4 & 5
+> of the improvement roadmap below.
 
 | Branch | What it is |
 | --- | --- |
@@ -130,28 +132,34 @@ black / charcoal / red storefront plus a full admin console, built on
 | `phase5-30-login-history.jpg` | Login history with IP/method |
 | `phase5-31-order-drawer-invoice.jpg` | Admin order drawer with invoice shortcut |
 | `phase5-32-access-restricted.jpg` | RBAC access-restricted panel for limited roles |
+| `54-p5-admin-setup.jpg` | Phase 5: first-run setup — create the bootstrap Super Admin (no shipped credentials) |
+| `55-p5-login-clean.jpg` | Phase 5: storefront sign-in without demo-credential hints |
+| `56-p5-checkout-cod.jpg` | Phase 5: checkout payment step — Cash on Delivery only |
+| `57-p5-order-confirmed.jpg` | Phase 5: order confirmation without demo disclaimers |
 
 </details>
 
 ---
 
-## Demo accounts
+## Accounts & first-run setup (no shipped credentials)
 
-All admin accounts share the password **`admin123`**:
+Phase 5 removed every published credential — no `admin123`, no demo
+quick-access role buttons, no seeded demo customers in the UI. How access
+works now:
 
-| Email | Role |
-| --- | --- |
-| `admin@zerotwoshop.com` | Super Admin (full access, locked permission row) |
-| `manager@zerotwoshop.com` | Store Manager |
-| `catalog@zerotwoshop.com` | Product Manager |
-| `orders@zerotwoshop.com` | Order Manager |
-| `content@zerotwoshop.com` | Content Editor |
-| `support@zerotwoshop.com` | Support Agent |
-| `viewer@zerotwoshop.com` | Viewer (read-only) |
+1. **First run** — the first visitor of `/admin` gets a setup screen
+   (WordPress `install.php` semantics) and creates the owning **Super
+   Admin** account. Nothing is displayed or published again.
+2. **Team accounts** — Super Admins invite further admins from
+   **Admin Users** with a role and a temporary password (minimum 8
+   characters, shared privately).
+3. **Customers** — self-register through the storefront `/register` page.
 
-Storefront demo customers: `customer@zerotwoshop.com` / `password` and
-`nusrat@example.com` / `password`. Guests can browse but are subject to guest cart
-limits (configurable).
+Server-side seeds (the database `users` table) carry **random passwords**
+that are never printed anywhere — they exist for the upcoming auth layer,
+not for sign-in.
+
+Guests can browse but are subject to guest cart limits (configurable).
 
 ---
 
@@ -164,8 +172,9 @@ limits (configurable).
 - Product detail with variant-aware pricing, quick view, wishlist and stock indicators.
 - Cart with real-time limit validation, per-line "remaining" hints and disabled
   add-buttons when a cap is reached.
-- Checkout gated by §25.4 validation: delivery zone selection, payment method
-  (COD / bKash / Nagad / Card) with admin-configurable instructions.
+- Checkout gated by §25.4 validation: delivery zone selection, **Cash on
+  Delivery** with an admin-configurable instruction (online gateways are
+  pending — see Phase 5).
 - Order tracking with a timeline of admin notes, and a **printable invoice** page
   (`/invoice/{id}`, `ZT-INV-…` numbering, print-optimized CSS).
 - Admin-driven storefront chrome: navigation links, rotating mottos in the footer and
@@ -204,7 +213,7 @@ Behavior rules:
   per-line explanations.
 - Limits sync live across browser tabs via `storage` events.
 
-### Admin console (18 screens)
+### Admin console (17 screens)
 
 - **Overview, Products, Categories, Variations, Inventory** — catalog & stock management.
 - **Orders** — manual order creation (customer picker with address & pricing
@@ -219,14 +228,17 @@ Behavior rules:
   links (CRUD + reorder), mottos (CRUD), each with confirmation dialogs.
 - **Shipping** — parity cards (inside Dhaka / outside Dhaka / free-shipping threshold)
   and an editable delivery-zone table.
-- **Payments** — per-method toggles, editable checkout instructions, bKash merchant.
+- **Payments** — Cash on Delivery toggle + editable checkout instruction; bKash /
+  Nagad / card are listed as "gateway pending" until their integrations ship (Phase 5).
 - **Users** — invite, role change, suspend, remove — with guards (cannot remove the
   last super admin or yourself).
 - **Cart & Purchase Limits** — §25 admin configuration (Phase 2).
 - **Size Pricing** — base ৳1290 + XXL / XXXL surcharge matrix.
 - **Permissions** — editable role × section matrix (Phase 4).
-- **Logs** — activity log + login history with IP, method and failure counts (Phase 4).
-- **Backups** — simulated backup pipeline (Phase 4).
+- **Logs** — activity log + login history with **real client IPs** (resolved by the
+  server via `/api/client-info`, Phase 5), method and failure counts (Phase 4).
+
+Database backups moved to the CLI — see **`db:backup`** below.
 
 ### Order workflow
 
@@ -248,16 +260,23 @@ are terminal. Every transition can carry an audit note on the order timeline.)
   admin row is locked and always full.
 - **Custom roles** — create a role from section checkboxes, assign it, delete it
   (members fall back to viewer).
-- **Login history** — email, simulated IP, method (storefront / admin), success /
-  failure with failure counters, one-click clear.
+- **Login history** — email, **real client IP** (server-resolved, Phase 5), method
+  (storefront / admin), success / failure with failure counters, one-click clear.
 - Route guards: `EnsureUserHasRole` middleware on all `/admin/*` routes.
 
-### Backup management (simulated)
+### Database backups (CLI, Phase 5)
 
-- Destinations with **SSH / SFTP / FTP** protocol segmentation and "test connection".
-- Jobs with scope, schedule, gzip and incremental flags, retention policy.
-- Run history (last 50 runs) with size calculations; super-admin-only quota cards.
-- Clearly labeled as simulated — no real servers are contacted.
+The simulated SSH / SFTP / FTP backup console was removed; backups are now REAL:
+
+```bash
+php artisan db:backup          # dump the configured database → storage/app/backups
+php artisan db:backup --list   # list existing archives
+php artisan db:backup --keep=5 # retain the newest 5 archives after the run
+```
+
+sqlite archives are file copies (no external tools needed); MySQL/MariaDB use
+`mysqldump`/`mariadb-dump` and PostgreSQL uses `pg_dump` when the client binary
+exists on the host (clear error otherwise — use the hosting panel's tool).
 
 ### Pricing engine
 
@@ -285,7 +304,7 @@ user-visible; **larger** = needs a new component or interaction model.
 | 2 | Conversion & checkout UX — mini-cart, inline validation, address picker | 3 |
 | 3 | Admin console UX & Activity log 2.0 — detailed entries with diffs, filters, CSV export | 7 |
 | 4 | Real data layer — MySQL/MariaDB & PostgreSQL persistence + server-side limit enforcement + zero-touch DB init | 5 (4 done, 1 remaining) |
-| 5 | De-demo & production hardening — credentials, privileges, disclaimers, simulated subsystems | 5 |
+| 5 | De-demo & production hardening — credentials, privileges, disclaimers, simulated subsystems | 5 (4 shipped, 1 ship-day action) |
 
 ### Phase 1 — Storefront quick wins
 
@@ -515,24 +534,53 @@ writes its demo state to `localStorage` until the remaining item is done.
 
 ### Phase 5 — De-demo & production hardening
 
-Runs **after the final feature update** — strips every demonstration
-affordance so the codebase can ship to real users.
+Strips every demonstration affordance so the codebase can ship to real
+users. Shipped in one round (before Phase 4's last item, by explicit
+direction) — the remaining `SEED_*` catalog bootstrapping stays documented
+as the final Phase 4 leftover.
 
-- [ ] **Remove demo credentials everywhere** — the admin sign-in
+- [x] **Remove demo credentials everywhere** — the admin sign-in
   quick-access role buttons and the shared `admin123` hint, the storefront
   demo customers (`customer@…` / `nusrat@…`), and the seeded demo accounts;
-  ship only real accounts created through the invite flow.
-- [ ] **Remove demo privileges from the admin console** — the header
+  ship only real accounts created through the invite flow. *(done —
+  `SEED_USERS` deleted; the login page and admin sign-in are plain forms;
+  the invite form now asks for a temporary password instead of pre-filling
+  `admin123`; the database factory gives every seeded user a random
+  24-character password that is never printed; the first visitor of
+  `/admin` creates the owning Super Admin through a WordPress-style setup
+  screen — verified in-browser: fresh browser shows "Create Your Admin
+  Account", the account lands directly in the console, and the storefront
+  sign-in works with it.)*
+- [x] **Remove demo privileges from the admin console** — the header
   "Live demo" chip, the instant role switcher, the "Locked · N sections"
   preview and any other UI affordances that exist only for demonstration.
-- [ ] **Remove demo disclaimers from storefront surfaces** — the
+  *(done — header now shows only quick-jump + the signed-in email; the
+  sidebar shows the account's real role with no switcher or locked-section
+  preview; demo notes removed from Users/Limits/Customers/Settings; footer
+  reads "signed in as …".)*
+- [x] **Remove demo disclaimers from storefront surfaces** — the
   "demonstration checkout" notices on cart / checkout / product / invoice,
   once real payment methods (or their disabled states) are decided;
   bKash / Nagad / Card become real gateway integrations or are removed from
-  the payment list.
-- [ ] **Replace simulated subsystems** — login-history IPs and the backup
+  the payment list. *(done — payment list is Cash on Delivery only, with
+  the admin Payments screen showing the gateways as "gateway pending"
+  disabled states; "Place demo order" → "Place order"; the demo notices on
+  cart / checkout / product / invoice / FAQ / footer were replaced with
+  neutral copy; verified in-browser end-to-end: order `ZT-10433` placed
+  COD-only and confirmed without demo language.)*
+- [x] **Replace simulated subsystems** — login-history IPs and the backup
   pipeline (SSH/SFTP/FTP runs) are currently generated in the browser; make
-  them real or drop those screens before production.
+  them real or drop those screens before production. *(done —
+  `GET /api/client-info` returns the server's view of the client and the
+  store records that real IP in login history AND the activity log
+  (previously browser-generated `103.x.x.x` values); the fake seed entries
+  were removed so both lists start empty and record only real events —
+  verified: the bootstrap entry shows `127.0.0.1`. The simulated backup
+  console (destinations/jobs/runs) was dropped and replaced by a real
+  `php artisan db:backup` command — sqlite file copy, `mysqldump`/
+  `mariadb-dump`/`pg_dump` on hosts that have the client, `--list` and
+  `--keep=N` retention; verified: 192 KB archive created from the seeded
+  sqlite database and listed.)*
 - [ ] **Delete the environment snapshot branch from GitHub** — the full dev
   worktree (`vendor/`, `node_modules/`, seeded demo db, built assets) is
   exported to the `snapshot/worktree-full` branch so a recycled session
@@ -540,7 +588,9 @@ affordance so the codebase can ship to real users.
   with repo-root `scripts/export-worktree-snapshot.sh` (temp-index plumbing
   only — the live worktree/index are never touched) and rehydrate with
   `scripts/restore-worktree-snapshot.sh`. Once the project ships, remove the
-  branch with `git push origin --delete snapshot/worktree-full`.
+  branch with `git push origin --delete snapshot/worktree-full`. *(kept
+  intentionally — ship-day action, not pre-ship work: while development
+  continues the branch IS the session-recovery mechanism.)*
 
 > Verified as already fine during the review (no action needed):
 > `prefers-reduced-motion` is handled in `app.css`, inputs have a proper
@@ -558,11 +608,12 @@ affordance so the codebase can ship to real users.
 | Pages | Inertia (`inertiajs/inertia-laravel` + `@inertiajs/react` v3) |
 | Frontend | React 19, TypeScript, Vite 8 + `laravel-vite-plugin` |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) |
-| Demo state | `localStorage` (catalog, cart UI, orders view, RBAC) with `storage`-event sync — checkout & limits are server-enforced (Phase 4) |
+| Demo state | `localStorage` for catalog UI, console preferences and RBAC with `storage`-event sync — checkout, limits and orders are server-enforced against the database (Phase 4); accounts carry no shipped credentials (Phase 5) |
 
-**Surface:** 43 routes → 40 Inertia pages (14 storefront, 8 account, 18 admin)
-backed by 18 admin screen implementations, plus 10 storefront JSON endpoints
-(`/api/catalog`, `/api/cart/*`, `/api/orders/*`) behind the same session + CSRF.
+**Surface:** 42 routes → 39 Inertia pages (14 storefront, 8 account, 17 admin)
+backed by 17 admin screen implementations, plus 11 storefront JSON endpoints
+(`/api/catalog`, `/api/client-info`, `/api/cart/*`, `/api/orders/*`) behind the
+same session + CSRF.
 
 ## Quickstart
 
@@ -573,8 +624,8 @@ cd zerotwo-shop
 composer install
 cp .env.example .env
 php artisan key:generate
-touch database/database.sqlite
-php artisan migrate --seed   # 7 RBAC demo admins + demo customers + catalog + limits/coupons/zones/banners/reviews
+# that's it — the first request auto-creates the sqlite database, runs the
+# migrations and seeds the default data (zero-touch bootstrap, Phase 4)
 
 # frontend
 npm install
@@ -605,8 +656,9 @@ seeds and owns its own database.
 ```
 zerotwo-shop/
 ├── app/
+│   ├── Console/Commands/                    # db:auto-init (zero-touch status/repair), db:backup (real archives, Phase 5)
 │   ├── Http/Controllers/PageController.php        # one render method per Inertia page
-│   ├── Http/Controllers/Api/                      # storefront JSON API (Phase 4)
+│   ├── Http/Controllers/Api/                      # storefront JSON API (Phase 4) incl. ClientInfoController (real IPs, Phase 5)
 │   ├── Http/Middleware/HandleInertiaRequests.php  # shared props: auth, flash, shop
 │   ├── Http/Middleware/EnsureUserHasRole.php      # admin RBAC route guard
 │   ├── Http/Middleware/EnsureDatabaseInstalled.php # zero-touch DB bootstrap (first request installs)
@@ -619,20 +671,20 @@ zerotwo-shop/
 │   ├── roles.php                            # admin RBAC matrix parity
 │   └── installer.php                        # zero-touch DB bootstrap switches (SHOP_AUTO_INSTALL*)
 ├── database/migrations/                     # users(+role), cache, jobs, catalog, orders
-├── database/seeders/DatabaseSeeder.php      # 7 admin RBAC accounts + customers + catalog
+├── database/seeders/DatabaseSeeder.php      # demo catalog + limits; users get random passwords (Phase 5)
 ├── docs/screenshots/                        # images used by this README
 ├── resources/js/
 │   ├── app.tsx                              # createInertiaApp bootstrap
 │   ├── lib/router.tsx                       # react-router → Inertia compatibility layer
-│   ├── lib/store.tsx                        # demo store (localStorage) — cart, orders, RBAC, backups
+│   ├── lib/store.tsx                        # demo store (localStorage) — cart, orders, RBAC, real-IP logs
 │   ├── lib/cartRules.ts                     # §25.4 validation engine (client-side instant feedback; enforced server-side since Phase 4)
 │   ├── lib/api.ts                           # storefront API client — server cart validation & order placement
-│   ├── lib/types.ts                         # ORDER_FLOW, limits, roles, backup & nav types
-│   ├── lib/data.ts                          # seed data (nav links, mottos, zones, backups…)
+│   ├── lib/types.ts                         # ORDER_FLOW, limits, roles & nav types
+│   ├── lib/data.ts                          # seed data (nav links, mottos, zones, demo orders…)
 │   ├── components/                          # SiteLayout, Header, Footer, cards…
 │   ├── screens/                             # storefront page components
-│   ├── screens/admin/                       # 18 admin screens + layout
-│   └── Pages/                               # 40 Inertia pages composing screens + layouts
+│   ├── screens/admin/                       # 17 admin screens + layout + first-run setup
+│   └── Pages/                               # 39 Inertia pages composing screens + layouts
 ├── resources/css/app.css                    # Tailwind v4 entry + invoice print CSS
 └── routes/web.php                           # every URL → Inertia::render('Page')
 ```
@@ -650,14 +702,18 @@ zerotwo-shop/
   and `useSearchParams` with the react-router signatures, backed by `@inertiajs/react`.
   Navigation runs through real Inertia visits while the screens keep their original
   code. Route parameters travel as the `params` page prop.
-- **Admin state is localStorage on purpose.** The prototype runs without a real
-  backend database for shop data; Laravel provides auth, RBAC guards, routing and the
-  page shell. Swapping in real Eloquent-backed mutations is the natural next step
-  beyond the prototype scope.
+- **Admin state is localStorage on purpose.** The prototype still writes the
+  admin console's shop mutations to localStorage (Phase 4's last item wires
+  them to the controllers); Laravel provides routing, the §25.4 server
+  enforcement, the real data layer and the page shell.
 
 ## Demo disclaimer
 
-- No real payments are processed; COD / bKash / Nagad / Card flows are UI only.
-- Catalog, orders, users and limits reset with the browser (localStorage) or by
+- No real payments are processed; **Cash on Delivery is the only live payment
+  method** (bKash / Nagad / card appear as "gateway pending" until integrated).
+- Catalog, orders and limits reset with the browser (localStorage) or by
   re-running `php artisan migrate --seed`.
-- Login history IPs and backup runs are simulated values generated in the browser.
+- The storefront catalog still boots from `SEED_*` constants — hydration from
+  `/api/catalog` is the remaining Phase 4 item.
+- No shipped credentials exist: the first `/admin` visitor creates the owning
+  Super Admin; every seeded database account has a random unpublished password.

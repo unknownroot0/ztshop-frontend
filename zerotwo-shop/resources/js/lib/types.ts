@@ -98,7 +98,6 @@ export type AdminSection =
   | 'settings'
   | 'users'
   | 'logs'
-  | 'backups'
 
 export interface User {
   id: string
@@ -197,17 +196,12 @@ export interface Settings {
   shipOutside: number
   freeShipOver: number
   codEnabled: boolean
-  bkashEnabled: boolean
-  nagadEnabled: boolean
-  cardEnabled: boolean
   storeName: string
   supportPhone: string
   supportEmail: string
   lowStockThreshold: number
-  /** Checkout instructions shown under each payment method (Phase 3). */
-  paymentNotes: { cod: string; bkash: string; nagad: string; card: string }
-  /** bKash merchant number displayed at checkout (demo). */
-  bkashMerchant: string
+  /** Checkout instruction shown under the COD method (Phase 3). */
+  paymentNotes: { cod: string; bkash?: string; nagad?: string; card?: string }
 }
 
 export interface Banner {
@@ -304,53 +298,6 @@ export interface CustomRole {
 
 /** Editable per-role section access (Phase 4 granular permissions). */
 export type PermissionMatrix = Record<AdminRole, AdminSection[]>
-
-/* ---------------- Phase 4 — backup management (simulated) ---------------- */
-
-export interface BackupDestination {
-  id: string
-  kind: 'ssh' | 'sftp' | 'ftp'
-  name: string
-  host: string
-  port: number
-  user: string
-  path: string
-  active: boolean
-  lastTestOk?: boolean
-  lastTestAt?: string
-}
-
-export interface BackupJob {
-  id: string
-  name: string
-  scope: 'database' | 'media' | 'full'
-  schedule: 'manual' | 'daily' | 'weekly' | 'monthly'
-  compression: 'none' | 'gzip'
-  incremental: boolean
-  destinationId: string
-  active: boolean
-  /** Keep N run archives per job. */
-  retention: number
-  lastRunAt?: string
-  lastResult?: 'ok' | 'failed'
-}
-
-export interface BackupRun {
-  id: string
-  jobId: string
-  jobName: string
-  startedAt: string
-  sizeMb: number
-  type: 'full' | 'incremental'
-  result: 'ok' | 'failed'
-  destination: string
-}
-
-/** Superadmin-controlled quotas (Phase 4). */
-export interface BackupLimits {
-  maxDestinations: number
-  maxJobs: number
-}
 
 /* ---------------- Order status flow (Phase 3) ---------------- */
 

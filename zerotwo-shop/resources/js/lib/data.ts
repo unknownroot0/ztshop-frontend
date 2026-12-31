@@ -1,4 +1,4 @@
-import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, User, Order, LogEntry, Size, AdminRole, AdminSection, ProductLimit, PurchaseLimitsConfig, NavLinkT, Motto, HomeSection, ShipZone, LoginEvent, BackupDestination, BackupJob, BackupRun, BackupLimits } from './types'
+import type { Product, Category, Pattern, Review, Coupon, Settings, Banner, Order, Size, AdminRole, AdminSection, ProductLimit, PurchaseLimitsConfig, NavLinkT, Motto, HomeSection, ShipZone } from './types'
 
 /* ================= ADMIN RBAC ================= */
 export const SECTION_LABELS: Record<AdminSection, string> = {
@@ -19,7 +19,6 @@ export const SECTION_LABELS: Record<AdminSection, string> = {
   settings: 'Store Settings',
   users: 'Admin Users',
   logs: 'Activity Logs',
-  backups: 'Backup Management',
 }
 
 export const ADMIN_ROLES: { id: AdminRole; label: string; short: string; desc: string }[] = [
@@ -33,8 +32,8 @@ export const ADMIN_ROLES: { id: AdminRole; label: string; short: string; desc: s
 ]
 
 export const ROLE_PERMISSIONS: Record<AdminRole, AdminSection[]> = {
-  super_admin: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs', 'backups'],
-  store_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'shipping', 'payments', 'settings', 'logs', 'backups'],
+  super_admin: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'banners', 'reviews', 'newsletter', 'shipping', 'payments', 'settings', 'users', 'logs'],
+  store_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers', 'coupons', 'shipping', 'payments', 'settings', 'logs'],
   product_manager: ['overview', 'products', 'categories', 'variations', 'inventory', 'logs'],
   order_manager: ['overview', 'orders', 'customers', 'shipping', 'logs'],
   content_editor: ['overview', 'banners', 'reviews', 'newsletter', 'logs'],
@@ -207,20 +206,13 @@ export const SEED_SETTINGS: Settings = {
   shipOutside: 130,
   freeShipOver: 4000,
   codEnabled: true,
-  bkashEnabled: true,
-  nagadEnabled: true,
-  cardEnabled: true,
   storeName: 'ZERO TWO SHOP',
   supportPhone: '+880 1700-000000',
   supportEmail: 'support@zerotwoshop.com',
   lowStockThreshold: 20,
   paymentNotes: {
     cod: 'Pay the courier in cash when your kit arrives. Please keep exact change ready.',
-    bkash: 'Send the total amount to the merchant number, then press “Place demo order”. You will receive a demo confirmation SMS.',
-    nagad: 'Pay via the Nagad app using the merchant number. Demo only — no money moves.',
-    card: 'Demo gateway form — use any test card number, e.g. 4111 1111 1111 1111.',
   },
-  bkashMerchant: '01700-000000',
 }
 
 /* §25 — seeded cart & purchase limit configuration (demo defaults). */
@@ -296,133 +288,10 @@ export const SEED_SHIP_ZONES: ShipZone[] = [
   { id: 'z6', zone: 'Sylhet Division', areas: 'Sylhet City, Moulvibazar, Habiganj', fee: 130, time: '2–3 days', courier: 'Steadfast', active: true },
 ]
 
-/* ---------------- Phase 4 — login history, backup seeds ---------------- */
+/* ---------------- Phase 4 — demo orders ---------------- */
 
 const today = new Date()
 const iso = (daysAgo: number) => new Date(today.getTime() - daysAgo * 86400000).toISOString()
-
-export const SEED_LOGIN_HISTORY: LoginEvent[] = [
-  { id: 'lh1', email: 'admin@zerotwoshop.com', ts: iso(0), ip: '103.108.144.23', ok: true, method: 'admin' },
-  { id: 'lh2', email: 'manager@zerotwoshop.com', ts: iso(0), ip: '103.217.27.11', ok: true, method: 'admin' },
-  { id: 'lh3', email: 'rakib@example.com', ts: iso(1), ip: '45.123.190.77', ok: true, method: 'storefront' },
-  { id: 'lh4', email: 'admin@zerotwoshop.com', ts: iso(1), ip: '192.168.4.31', ok: false, method: 'admin' },
-  { id: 'lh5', email: 'support@zerotwoshop.com', ts: iso(2), ip: '103.31.80.126', ok: true, method: 'admin' },
-]
-
-export const SEED_BACKUP_DESTINATIONS: BackupDestination[] = [
-  { id: 'bd1', kind: 'sftp', name: 'Primary — Dhaka NAS', host: 'nas.zerotwoshop.internal', port: 22, user: 'ztbackup', path: '/backups/ztsite', active: true, lastTestOk: true, lastTestAt: iso(1) },
-  { id: 'bd2', kind: 'ssh', name: 'Offsite — Singapore VPS', host: '203.0.113.10', port: 22, user: 'root', path: '/var/backups/zerotwo', active: true },
-  { id: 'bd3', kind: 'ftp', name: 'Legacy FTP archive', host: 'ftp.oldhost.com', port: 21, user: 'zt_archive', path: '/zerotwo-shop', active: false },
-]
-
-export const SEED_BACKUP_JOBS: BackupJob[] = [
-  { id: 'bj1', name: 'Nightly database dump', scope: 'database', schedule: 'daily', compression: 'gzip', incremental: false, destinationId: 'bd1', active: true, retention: 14, lastRunAt: iso(0), lastResult: 'ok' },
-  { id: 'bj2', name: 'Weekly product images', scope: 'media', schedule: 'weekly', compression: 'gzip', incremental: true, destinationId: 'bd2', active: true, retention: 8, lastRunAt: iso(3), lastResult: 'ok' },
-  { id: 'bj3', name: 'Full site snapshot', scope: 'full', schedule: 'manual', compression: 'gzip', incremental: false, destinationId: 'bd1', active: false, retention: 4 },
-]
-
-export const SEED_BACKUP_RUNS: BackupRun[] = [
-  { id: 'br1', jobId: 'bj1', jobName: 'Nightly database dump', startedAt: iso(0), sizeMb: 14.2, type: 'full', result: 'ok', destination: 'Primary — Dhaka NAS' },
-  { id: 'br2', jobId: 'bj2', jobName: 'Weekly product images', startedAt: iso(3), sizeMb: 21.8, type: 'incremental', result: 'ok', destination: 'Offsite — Singapore VPS' },
-  { id: 'br3', jobId: 'bj1', jobName: 'Nightly database dump', startedAt: iso(1), sizeMb: 13.9, type: 'full', result: 'ok', destination: 'Primary — Dhaka NAS' },
-  { id: 'br4', jobId: 'bj3', jobName: 'Full site snapshot', startedAt: iso(5), sizeMb: 0, type: 'full', result: 'failed', destination: 'Primary — Dhaka NAS' },
-]
-
-export const SEED_BACKUP_LIMITS: BackupLimits = { maxDestinations: 5, maxJobs: 8 }
-
-export const SEED_USERS: User[] = [
-  {
-    id: 'u-admin',
-    name: 'ZT Administrator',
-    email: 'admin@zerotwoshop.com',
-    phone: '+880 1700-000000',
-    password: 'admin123',
-    role: 'admin',
-    adminRole: 'super_admin',
-    addresses: [],
-    createdAt: iso(400),
-  },
-  {
-    id: 'u-admin-2',
-    name: 'Farhana Rahman',
-    email: 'manager@zerotwoshop.com',
-    phone: '+880 1700-000101',
-    password: 'admin123',
-    role: 'admin',
-    adminRole: 'store_manager',
-    addresses: [],
-    createdAt: iso(310),
-  },
-  {
-    id: 'u-admin-3',
-    name: 'Imran Chowdhury',
-    email: 'catalog@zerotwoshop.com',
-    phone: '+880 1700-000102',
-    password: 'admin123',
-    role: 'admin',
-    adminRole: 'product_manager',
-    addresses: [],
-    createdAt: iso(260),
-  },
-  {
-    id: 'u-admin-4',
-    name: 'Sadia Islam',
-    email: 'orders@zerotwoshop.com',
-    phone: '+880 1700-000103',
-    password: 'admin123',
-    role: 'admin',
-    adminRole: 'order_manager',
-    addresses: [],
-    createdAt: iso(190),
-  },
-  {
-    id: 'u-admin-5',
-    name: 'Nayeem Sarkar',
-    email: 'content@zerotwoshop.com',
-    phone: '+880 1700-000104',
-    password: 'admin123',
-    role: 'admin',
-    adminRole: 'content_editor',
-    addresses: [],
-    createdAt: iso(120),
-  },
-  {
-    id: 'u-admin-6',
-    name: 'Tanjina Akter',
-    email: 'support@zerotwoshop.com',
-    phone: '+880 1700-000105',
-    password: 'admin123',
-    role: 'admin',
-    adminRole: 'support_agent',
-    addresses: [],
-    createdAt: iso(64),
-  },
-  {
-    id: 'u-admin-7',
-    name: 'Audit Viewer',
-    email: 'viewer@zerotwoshop.com',
-    phone: '+880 1700-000106',
-    password: 'admin123',
-    role: 'admin',
-    adminRole: 'viewer',
-    addresses: [],
-    createdAt: iso(20),
-  },
-  {
-    id: 'u-1',
-    name: 'Rakib Hasan',
-    email: 'rakib@example.com',
-    phone: '+880 1712-345678',
-    password: 'demo123',
-    role: 'customer',
-    group: 'vip',
-    addresses: [
-      { id: 'a1', label: 'Home', name: 'Rakib Hasan', phone: '+880 1712-345678', line1: 'House 42, Road 11, Block C', area: 'Banani', city: 'Dhaka', postcode: '1213', isDefault: true },
-      { id: 'a2', label: 'Office', name: 'Rakib Hasan', phone: '+880 1712-345678', line1: 'Level 7, Awal Centre, Kemal Ataturk Ave', area: 'Banani', city: 'Dhaka', postcode: '1213' },
-    ],
-    createdAt: iso(210),
-  },
-]
 
 const DEMO_ITEMS = [
   { productId: 'ban-odi-25', name: 'Bangladesh Cricket ODI Jersey 2025', team: 'Bangladesh', size: 'L' as const, version: 'fan' as const, qty: 1, unit: 1290, customName: 'RAKIB', customNumber: '07' },
@@ -493,83 +362,6 @@ export const SEED_ORDERS: Order[] = [
   },
 ]
 
-/* Activity log 2.0 — a fresh browser opens with rich entries so every new
-   surface (severity chips, before→after diffs, metadata panel, filters) has
-   something real to show on first visit. Timestamps use fractional days so
-   the relative column reads "just now / 45m ago / 2h ago…". */
-export const SEED_LOGS: LogEntry[] = [
-  {
-    id: 'l1', ts: iso(0.008), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'settings',
-    action: 'store.update', detail: 'Store settings saved (low stock threshold tightened)',
-    target: 'Store settings', severity: 'info',
-    changes: [{ field: 'Low stock threshold', from: 5, to: 8 }],
-    meta: { supportEmail: 'support@zerotwoshop.com' },
-  },
-  {
-    id: 'l2', ts: iso(0.04), user: 'orders@zerotwoshop.com', role: 'Order Manager', section: 'orders',
-    action: 'order.status', detail: 'ZT-10423 → Printing — payment verified via bKash TRX CID8213',
-    target: 'ZT-10423', severity: 'info',
-    changes: [{ field: 'Status', from: 'Confirmed', to: 'Printing' }],
-    meta: { total: 4740, items: 2, shipping: 'Inside Dhaka · ৳80' },
-  },
-  {
-    id: 'l3', ts: iso(0.09), user: 'catalog@zerotwoshop.com', role: 'Product Manager', section: 'products',
-    action: 'product.delete', detail: 'Deleted Real Madrid Away 2026 (discontinued by supplier)',
-    target: 'Real Madrid Away 2026', severity: 'critical',
-    changes: [{ field: 'Stock', from: 14, to: 0 }, { field: 'Visibility', from: 'Live', to: 'Removed' }],
-  },
-  {
-    id: 'l4', ts: iso(0.2), user: 'manager@zerotwoshop.com', role: 'Store Manager', section: 'users',
-    action: 'permissions.update', detail: 'Content Editor lost access to Shipping',
-    target: 'Content Editor', severity: 'warning',
-    changes: [{ field: SECTION_LABELS.shipping, from: 'Allowed', to: 'Locked' }],
-  },
-  {
-    id: 'l5', ts: iso(0.35), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'limits',
-    action: 'limits.update', detail: 'Global cart limits saved (max 4 products · max 8 units · applies to both)',
-    target: 'Global cart limits', severity: 'warning',
-    changes: [{ field: 'Max distinct products', from: 5, to: 4 }, { field: 'Max total units', from: 10, to: 8 }],
-    meta: { appliesTo: 'guests + customers' },
-  },
-  {
-    id: 'l6', ts: iso(0.6), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'users',
-    action: 'admin.suspend', detail: 'Suspended content@zerotwoshop.com — repeated failed permission escalations',
-    target: 'content@zerotwoshop.com', severity: 'critical',
-    changes: [{ field: 'Account status', from: 'active', to: 'suspended' }],
-    meta: { sectionsLost: 12 },
-  },
-  {
-    id: 'l7', ts: iso(1), user: 'orders@zerotwoshop.com', role: 'Order Manager', section: 'orders',
-    action: 'order.create', detail: 'Manual order ZT-10431 for nusrat@example.com (3 items, ৳5,820, discount ৳400)',
-    target: 'ZT-10431', severity: 'success',
-    meta: { customer: 'nusrat@example.com', items: 3, total: 5820, discount: 400, channel: 'phone order' },
-  },
-  {
-    id: 'l8', ts: iso(1.4), user: 'catalog@zerotwoshop.com', role: 'Product Manager', section: 'products',
-    action: 'product.create', detail: 'Created Brazil Home 2026 — fan version, 6 sizes',
-    target: 'Brazil Home 2026', severity: 'success',
-    meta: { basePrice: 1590, sizes: 6, version: 'fan' },
-  },
-  {
-    id: 'l9', ts: iso(1.8), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'shipping',
-    action: 'shipping.update', detail: 'Flat rates saved — free-shipping threshold raised to ৳5,000',
-    target: 'Flat rates', severity: 'info',
-    changes: [{ field: 'Dhaka fee', from: 80, to: 80 }, { field: 'Outside Dhaka fee', from: 120, to: 130 }, { field: 'Free over', from: 4000, to: 5000 }],
-  },
-  {
-    id: 'l10', ts: iso(2), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'coupons',
-    action: 'coupon.create', detail: 'Created coupon TIGERS200 — ৳200 off, min order ৳2,000',
-    target: 'TIGERS200', severity: 'success',
-    meta: { kind: 'fixed', value: 200, minOrder: 2000 },
-  },
-  {
-    id: 'l11', ts: iso(2.1), user: 'admin@zerotwoshop.com', role: 'Super Admin', section: 'backups',
-    action: 'backup.run', detail: 'Nightly catalog sync → ZT SFTP vault (full, 49.6 MB)',
-    target: 'Nightly catalog sync', severity: 'success',
-    meta: { destination: 'ZT SFTP vault', type: 'full', sizeMb: 49.6, scope: 'database' },
-  },
-]
-
 export const TESTIMONIALS = [
   { name: 'Sabbir Ahmed', role: 'Club captain, Dhaka Metro League', text: 'Ordered 16 jerseys for our whole squad with custom names. The fabric survived a full monsoon season of Sunday league. ZeroTwo is our club kit partner now.', rating: 5 },
   { name: 'Nabila Karim', role: 'Football content creator', text: 'The 86 Argentina retro is the best-quality retro shirt I have seen in Bangladesh. The vintage wash detail is insane for this price.', rating: 5 },
@@ -582,7 +374,7 @@ export const FAQS = [
   { q: 'How long does customization take?', a: 'Name and number printing is done in-house within 24 hours. Orders placed before 4 PM usually enter the courier flow the same day.' },
   { q: 'What sizes do you carry?', a: 'We carry S, M, L, XL at base price and XXL, XXXL with a ৳500 surcharge. See the size chart on each product page — our fits run true to international fan-version cuts.' },
   { q: 'Do you deliver outside Dhaka?', a: 'Yes. We deliver nationwide via Steadfast and Pathao Courier. Inside Dhaka delivery is ৳80 and takes 1–2 days; outside Dhaka is ৳130 and takes 2–4 days. Orders over ৳4,000 ship free.' },
-  { q: 'What payment methods can I use?', a: 'This prototype demonstrates bKash, Nagad, card and cash-on-delivery options. No real payment is processed — it is a design demo only.' },
+  { q: 'What payment methods can I use?', a: 'We currently accept Cash on Delivery nationwide — pay the courier in cash when your kit arrives. Online payments (bKash, Nagad, cards) are not accepted yet; they will appear here once the gateway integration goes live.' },
   { q: 'What is the difference between Fan and Player version?', a: 'Player version uses the exact athletic slim cut, heat-bonded badges and mesh zones worn on pitch, at a ৳900 upcharge. Fan version is the standard supporters\u2019 fit.' },
   { q: 'Can I return or exchange a jersey?', a: 'Unprinted jerseys can be exchanged within 7 days with tags intact. Customized jerseys (name/number printed) can only be exchanged for manufacturing defects.' },
   { q: 'Do you offer bulk / club pricing?', a: 'Yes — for 10+ pieces contact us on WhatsApp with your club logo and we will build a custom quote with team discounts.' },

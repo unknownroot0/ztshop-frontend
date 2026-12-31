@@ -16,15 +16,15 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the demo store: the 7 admin RBAC accounts the console advertises
-     * (see screens/admin/AdminLayout.tsx DEMO_ACCOUNTS), two customers, the
-     * five storefront categories, the §25.2 demo products with their limit
-     * rows, plus coupons, banners, shipping zones, reviews and the §25.1
-     * global limits — full parity with lib/data.ts seeds (Phase 4).
+     * Seed the demo store: the admin RBAC roster (random passwords — never
+     * published; real access starts with the admin setup / invite flow), two
+     * customers, the five storefront categories, the §25.2 demo products with
+     * their limit rows, plus coupons, banners, shipping zones, reviews and
+     * the §25.1 global limits — full parity with lib/data.ts seeds (Phase 4).
      */
     public function run(): void
     {
-        // Admin roles — the console's documented demo password is admin123.
+        // Admin roles (Phase 5 — passwords are random, not the old shared demo one).
         $admins = [
             'admin@zerotwoshop.com' => 'super_admin',
             'manager@zerotwoshop.com' => 'store_manager',
@@ -42,7 +42,7 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        // Customers (factory password: "password").
+        // Customers (random passwords as well — see UserFactory).
         User::factory()->create([
             'name' => 'Rahim Uddin',
             'email' => 'customer@zerotwoshop.com',

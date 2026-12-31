@@ -218,7 +218,7 @@ class OrderController extends Controller
             'cod' => 'Cash on Delivery',
             'bkash' => 'bKash',
             'nagad' => 'Nagad',
-            'card' => 'Card (Demo)',
+            'card' => 'Card',
             default => $payment,
         };
     }

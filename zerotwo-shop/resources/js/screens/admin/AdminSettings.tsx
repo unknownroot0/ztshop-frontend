@@ -70,8 +70,8 @@ export default function AdminSettings() {
               ['Country', 'Bangladesh (nationwide delivery)'],
               ['Languages', 'English · বাংলা (planned)'],
               ['Timezone', 'Asia/Dhaka (GMT+6)'],
-              ['Platform', 'Design prototype — no backend'],
-              ['Data storage', 'Browser localStorage only'],
+              ['Platform', 'Laravel 12 · Inertia · React 19'],
+              ['Data storage', 'Database (catalog, orders, checkout) — configured via .env'],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between border-b border-line/50 pb-3">
                 <dt className="text-neutral-500">{k}</dt>

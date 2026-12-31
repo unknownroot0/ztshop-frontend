@@ -215,11 +215,6 @@ class PageController extends Controller
         return $this->render('Admin/Logs', $request);
     }
 
-    public function adminBackups(Request $request): \Inertia\Response
-    {
-        return $this->render('Admin/Backups', $request);
-    }
-
     public function notFound(Request $request): \Inertia\Response
     {
         return $this->render('NotFound', $request);

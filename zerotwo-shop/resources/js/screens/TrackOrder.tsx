@@ -31,7 +31,7 @@ export default function TrackOrder() {
         <span className="section-label justify-center">Order tracking</span>
         <h1 className="h-display mt-3 text-4xl md:text-5xl">Where's My <span className="text-zred">Kit?</span></h1>
         <p className="mx-auto mt-3 max-w-md text-sm text-neutral-400">
-          Enter your order ID (e.g. <button onClick={() => { setId('ZT-10298'); setResult(orders.find((o) => o.id === 'ZT-10298') ?? null); setTried(true) }} className="text-zred underline underline-offset-4">ZT-10298</button> from demo data) to follow your jersey from the print shop to your door.
+          Enter the order ID from your confirmation screen to follow your jersey from the print shop to your door.
         </p>
       </div>
 
@@ -42,7 +42,7 @@ export default function TrackOrder() {
 
       {tried && !result && (
         <p className="mx-auto mt-5 max-w-lg border border-zred/40 bg-zred/10 p-4 text-center text-sm text-zred">
-          No demo order matched “{id}”. Try ZT-10241, ZT-10298 or ZT-10312.
+          No order matched “{id}”. Check the ID on your confirmation screen or in your account order history.
         </p>
       )}
 

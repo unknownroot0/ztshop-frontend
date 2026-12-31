@@ -147,9 +147,9 @@ export default function Footer() {
 
       <div className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 py-5 text-xs text-neutral-500 md:flex-row md:px-6">
-          <p>© {new Date().getFullYear()} ZERO TWO SHOP. Design prototype — no real transactions or accounts are processed.</p>
+          <p>© {new Date().getFullYear()} ZERO TWO SHOP. Premium football &amp; cricket jerseys — printed your way, delivered across Bangladesh.</p>
           <div className="flex items-center gap-2">
-            {['bKash', 'Nagad', 'VISA', 'Mastercard', 'COD'].map((p) => (
+            {['COD'].map((p) => (
               <span key={p} className="border border-line bg-panel px-2.5 py-1 font-cond text-[10px] font-semibold uppercase tracking-wider text-neutral-300">{p}</span>
             ))}
           </div>

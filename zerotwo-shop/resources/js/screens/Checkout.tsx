@@ -81,8 +81,6 @@ export default function Checkout() {
     postcode: defaultAddr?.postcode ?? '1212',
     zone: shipZones.find((z) => z.active)?.id ?? '',
     payment: 'cod',
-    bkashNumber: '',
-    cardNumber: '',
     notes: '',
   })
   const [addrPick, setAddrPick] = useState<string | 'new'>(defaultAddr ? defaultAddr.id : 'new')
@@ -115,12 +113,6 @@ export default function Checkout() {
     phone: bdPhoneError(form.phone),
     line1: form.line1.trim() ? null : 'Street address is required.',
     area: form.area.trim() ? null : 'Area is required.',
-  }), [form])
-  const payErrors: Record<string, string | null> = useMemo(() => ({
-    bkashNumber: form.payment === 'bkash' ? bdPhoneError(form.bkashNumber, 'bKash number is required.') : null,
-    cardNumber: form.payment === 'card'
-      ? (form.cardNumber.replace(/\s/g, '').length >= 12 ? null : 'Enter a demo card number (12–16 digits).')
-      : null,
   }), [form])
   const err = (f: string, map: Record<string, string | null> = errors): string | undefined =>
     (touched[f] || showAllErrors) ? (map[f] ?? undefined) : undefined
@@ -161,15 +153,7 @@ export default function Checkout() {
     /* §25.4 — client-side re-validation = instant feedback only (Phase 4) */
     const re = validateCart({ limits, productLimits, customerLimits, products, settings, session, orders, cart })
     if (!re.ok) { toast(re.violations[0].message, 'warn'); return }
-    /* Phase 2.2 — payment fields validate inline too; this is the final gate */
-    const payBad = form.payment === 'bkash' ? payErrors.bkashNumber
-      : form.payment === 'card' ? payErrors.cardNumber : null
-    if (payBad) {
-      setShowAllErrors(true)
-      setTouched((t) => ({ ...t, bkashNumber: true, cardNumber: true }))
-      toast('Please fix the highlighted payment field', 'warn')
-      return
-    }
+    if (!settings.codEnabled) { toast('Cash on Delivery is currently disabled — no payment method available', 'warn'); return }
     const payload = {
       email: form.email,
       items: cart.map((c) => {
@@ -217,7 +201,7 @@ export default function Checkout() {
       total: serverOrder?.total ?? total,
       coupon: serverOrder?.coupon ?? coupon?.code,
       address: { name: form.name, phone: form.phone, line1: form.line1, area: form.area, city: form.city, postcode: form.postcode },
-      payment: form.payment === 'cod' ? 'Cash on Delivery' : form.payment === 'bkash' ? 'bKash' : form.payment === 'nagad' ? 'Nagad' : 'Card (Demo)',
+      payment: 'Cash on Delivery',
       status: 'Pending' as const,
       notes: form.notes || undefined,
       zone: zone?.zone,
@@ -250,7 +234,7 @@ export default function Checkout() {
         <div className="card p-8 text-center md:p-12">
           <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/15 text-emerald-400"><CheckCircle2 size={34} /></span>
           <h1 className="h-display mt-6 text-4xl">Order <span className="text-zred">Confirmed</span></h1>
-          <p className="mt-3 text-neutral-400">Thank you, {order.address.name.split(' ')[0]}. Your demo order has been placed.</p>
+          <p className="mt-3 text-neutral-400">Thank you, {order.address.name.split(' ')[0]}. Your order has been placed.</p>
           <div className="mt-6 border border-dashed border-zred/50 bg-zred/5 p-4">
             <span className="block text-xs uppercase tracking-widest text-neutral-500">Order ID (save it for tracking)</span>
             <span className="num-font text-3xl text-zred">{order.id}</span>
@@ -265,7 +249,7 @@ export default function Checkout() {
             <button onClick={() => { clearCart(); nav('/invoice/' + order.id) }} className="btn btn-dark"><FileText size={15} /> View invoice</button>
             <Link to="/shop" className="btn btn-ghost">Continue shopping</Link>
           </div>
-          <p className="mt-6 text-xs text-neutral-500">This is a demonstration prototype — no payment was processed and no real order will be fulfilled.</p>
+          <p className="mt-6 text-xs text-neutral-500">Payment: {order.payment} — pay the courier on delivery. Keep your order ID to track the shipment.</p>
         </div>
       </div>
     )
@@ -432,51 +416,36 @@ export default function Checkout() {
             <>
               <h2 className="h-display text-3xl">Payment <span className="text-zred">Method</span></h2>
               <div className="mt-6 space-y-3">
-                {[
-                  settings.codEnabled && { id: 'cod', t: 'Cash on Delivery', d: 'Pay the courier when your kit arrives' },
-                  settings.bkashEnabled && { id: 'bkash', t: 'bKash', d: 'Instant payment from your bKash wallet (demo)' },
-                  settings.nagadEnabled && { id: 'nagad', t: 'Nagad', d: 'Pay via Nagad wallet (demo)' },
-                  settings.cardEnabled && { id: 'card', t: 'Card — VISA / Mastercard', d: 'Demo card, no real charge' },
-                ].filter(Boolean).map((m: any) => (
-                  <button key={m.id} onClick={() => set({ payment: m.id })}
-                    className={cx('card flex w-full items-center gap-4 p-4 text-left transition-all', form.payment === m.id ? 'border-zred' : 'hover:border-white/30')}>
-                    <span className={cx('grid h-5 w-5 place-items-center rounded-full border-2', form.payment === m.id ? 'border-zred' : 'border-line')}>
-                      {form.payment === m.id && <span className="h-2.5 w-2.5 rounded-full bg-zred" />}
+                {settings.codEnabled && (
+                  <button onClick={() => set({ payment: 'cod' })}
+                    className={cx('card flex w-full items-center gap-4 p-4 text-left transition-all', form.payment === 'cod' ? 'border-zred' : 'hover:border-white/30')}>
+                    <span className={cx('grid h-5 w-5 place-items-center rounded-full border-2', form.payment === 'cod' ? 'border-zred' : 'border-line')}>
+                      {form.payment === 'cod' && <span className="h-2.5 w-2.5 rounded-full bg-zred" />}
                     </span>
                     <CreditCard size={18} className="text-zred" />
                     <span className="flex-1">
-                      <span className="font-cond font-semibold uppercase tracking-wide">{m.t}</span>
-                      <span className="block text-xs text-neutral-400">{m.d}</span>
+                      <span className="font-cond font-semibold uppercase tracking-wide">Cash on Delivery</span>
+                      <span className="block text-xs text-neutral-400">Pay the courier when your kit arrives</span>
                     </span>
                   </button>
-                ))}
+                )}
+                {!settings.codEnabled && (
+                  <p className="border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200/90">
+                    No payment method is currently available — the store has disabled Cash on Delivery and no online gateway is integrated yet.
+                  </p>
+                )}
               </div>
-              {form.payment === 'bkash' && (
-                <div className="mt-4 max-w-xs">
-                  <Field label="bKash number" error={err('bkashNumber', payErrors)}>
-                    <input value={form.bkashNumber} onChange={(e) => set({ bkashNumber: e.target.value.replace(/\D/g, '').slice(0, 11) })} onBlur={() => touch('bkashNumber')} inputMode="numeric" className={cx('field', err('bkashNumber', payErrors) && 'field-invalid')} placeholder="01XXXXXXXXX" />
-                  </Field>
-                  <p className="mt-2 text-xs text-neutral-500">Merchant: <b className="text-neutral-300">{settings.bkashMerchant}</b> (demo)</p>
-                </div>
-              )}
-              {form.payment === 'card' && (
-                <div className="mt-4 max-w-sm">
-                  <Field label="Card number (demo)" error={err('cardNumber', payErrors)}>
-                    <input value={form.cardNumber} onChange={(e) => set({ cardNumber: e.target.value.replace(/[^\d]/g, '').replace(/(.{4})/g, '$1 ').trim().slice(0, 19) })} onBlur={() => touch('cardNumber')} inputMode="numeric" className={cx('field', err('cardNumber', payErrors) && 'field-invalid')} placeholder="4111 1111 1111 1111" />
-                  </Field>
-                </div>
-              )}
-              {/* admin-configured instructions (Phase 3 payment management) */}
-              {settings.paymentNotes?.[form.payment as keyof typeof settings.paymentNotes] && (
+              {/* admin-configured instruction (Phase 3 payment management) */}
+              {settings.paymentNotes?.cod && (
                 <p className="mt-4 border border-dashed border-line bg-panel/40 p-3 text-xs text-neutral-400">
-                  {settings.paymentNotes[form.payment as keyof typeof settings.paymentNotes]}
+                  {settings.paymentNotes.cod}
                 </p>
               )}
               <div className="mt-8 flex flex-wrap gap-3">
-                <button onClick={confirmOrder} className="btn btn-red !px-8">Place demo order · {bdt(total)}</button>
+                <button onClick={confirmOrder} disabled={!settings.codEnabled} className="btn btn-red !px-8">Place order · {bdt(total)}</button>
                 <button onClick={() => setStep(1)} className="btn btn-ghost"><ChevronLeft size={15} /> Back</button>
               </div>
-              <p className="mt-4 flex items-center gap-2 text-xs text-neutral-500"><Truck size={13} className="text-zred" /> By placing this demo order you accept that no real transaction occurs.</p>
+              <p className="mt-4 flex items-center gap-2 text-xs text-neutral-500"><Truck size={13} className="text-zred" /> Pay in cash when the courier hands over your kit — no prepayment needed.</p>
             </>
           )}
         </div>

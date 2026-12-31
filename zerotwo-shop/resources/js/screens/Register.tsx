@@ -56,7 +56,7 @@ export default function Register() {
           <p className="mt-6 text-sm text-neutral-400">
             Already a member? <Link to="/login" className="inline-flex items-center gap-1 font-semibold text-zred">Sign in <ArrowRight size={13} /></Link>
           </p>
-          <p className="mt-5 flex items-center gap-2 text-[11px] text-neutral-600"><ShieldCheck size={13} /> Demo registration — accounts exist only in this browser's local storage.</p>
+          <p className="mt-5 flex items-center gap-2 text-[11px] text-neutral-600"><ShieldCheck size={13} /> Your account is created instantly — no email confirmation required.</p>
         </div>
       </div>
 

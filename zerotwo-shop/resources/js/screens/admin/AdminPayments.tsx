@@ -1,56 +1,51 @@
-import {  useState  } from 'react'
-import { CreditCard, Banknote, Smartphone, Info, Save, RotateCcw } from 'lucide-react'
+import { useState } from 'react'
+import { Banknote, Smartphone, CreditCard, Info, Save, RotateCcw, Clock } from 'lucide-react'
 import { useStore } from '../../lib/store'
 import { cx } from '../../lib/utils'
 import { PageHead, Toggle, Field } from './ui'
 
+/* Phase 5 — Cash on Delivery is the only live method; bKash / Nagad / card
+   return when their gateway integrations ship. Their toggles and checkout
+   fields were removed with the demo checkout flow. */
+const GATEWAY_QUEUE = [
+  { icon: Smartphone, name: 'bKash', desc: 'Merchant-wallet checkout via the bKash payment gateway.' },
+  { icon: Smartphone, name: 'Nagad', desc: 'Mobile-wallet checkout via the Nagad gateway.' },
+  { icon: CreditCard, name: 'Card — VISA / Mastercard', desc: 'Hosted card form through a PCI-compliant gateway.' },
+]
+
 export default function AdminPayments() {
   const { settings, updateSettings, toast, addLog } = useStore()
   const [form, setForm] = useState({
-    codEnabled: settings.codEnabled, bkashEnabled: settings.bkashEnabled,
-    nagadEnabled: settings.nagadEnabled, cardEnabled: settings.cardEnabled,
-    bkashMerchant: settings.bkashMerchant,
+    codEnabled: settings.codEnabled,
     paymentNotes: { ...settings.paymentNotes },
   })
   const current = {
-    codEnabled: settings.codEnabled, bkashEnabled: settings.bkashEnabled,
-    nagadEnabled: settings.nagadEnabled, cardEnabled: settings.cardEnabled,
-    bkashMerchant: settings.bkashMerchant,
+    codEnabled: settings.codEnabled,
     paymentNotes: settings.paymentNotes,
   }
   const dirty = JSON.stringify(form) !== JSON.stringify(current)
 
   const save = () => {
-    const METHOD_KEYS: [keyof typeof form, string][] = [
-      ['codEnabled', 'Cash on delivery'], ['bkashEnabled', 'bKash'], ['nagadEnabled', 'Nagad'], ['cardEnabled', 'Card'],
-    ]
-    const changes = METHOD_KEYS
-      .filter(([k]) => form[k] !== settings[k])
-      .map(([k, label]) => ({ field: label, from: settings[k] ? 'On' : 'Off', to: form[k] ? 'On' : 'Off' }))
-    if (form.bkashMerchant !== settings.bkashMerchant) {
-      changes.push({ field: 'bKash merchant', from: settings.bkashMerchant, to: form.bkashMerchant })
+    const changes = form.codEnabled !== settings.codEnabled
+      ? [{ field: 'Cash on delivery', from: settings.codEnabled ? 'On' : 'Off', to: form.codEnabled ? 'On' : 'Off' }]
+      : []
+    if (form.paymentNotes.cod !== settings.paymentNotes.cod) {
+      changes.push({ field: 'COD checkout instruction', from: '', to: '' })
     }
     updateSettings(form)
-    addLog('payments.update', `COD:${form.codEnabled} bKash:${form.bkashEnabled} Nagad:${form.nagadEnabled} Card:${form.cardEnabled} — instructions updated`, {
+    addLog('payments.update', `COD ${form.codEnabled ? 'enabled' : 'disabled'} — checkout instruction updated`, {
       target: 'Payment methods',
       severity: changes.some((c) => c.to === 'Off') ? 'warning' : 'info',
       changes,
     })
-    toast('Payment methods saved — checkout options updated')
+    toast('Payment methods saved — checkout updated')
   }
-
-  const METHODS = [
-    { key: 'codEnabled' as const, icon: Banknote, name: 'Cash on Delivery', desc: 'Customer pays the courier on arrival. Most popular in BD.', env: 'Demo sandbox', noteKey: 'cod' as const, noteLabel: 'Checkout instruction' },
-    { key: 'bkashEnabled' as const, icon: Smartphone, name: 'bKash', desc: 'Mobile wallet checkout with merchant number (demo).', env: 'Demo sandbox', noteKey: 'bkash' as const, noteLabel: 'Checkout instruction' },
-    { key: 'nagadEnabled' as const, icon: Smartphone, name: 'Nagad', desc: 'Mobile wallet checkout (demo integration).', env: 'Demo sandbox', noteKey: 'nagad' as const, noteLabel: 'Checkout instruction' },
-    { key: 'cardEnabled' as const, icon: CreditCard, name: 'Card — VISA / Mastercard', desc: 'Hosted card form. No real charge is ever made.', env: 'Demo sandbox', noteKey: 'card' as const, noteLabel: 'Checkout instruction' },
-  ]
 
   return (
     <div className="space-y-8">
       <PageHead
         title="Payment Settings"
-        sub="Toggle the methods offered in the storefront checkout and edit the instructions shown under each."
+        sub="Cash on Delivery is the live method — its availability and checkout instruction are managed here."
         action={
           <div className="flex gap-2">
             <button onClick={() => setForm({ ...current, paymentNotes: { ...current.paymentNotes } })} disabled={!dirty} className="btn btn-dark !py-2.5"><RotateCcw size={14} /> Discard</button>
@@ -60,48 +55,61 @@ export default function AdminPayments() {
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {METHODS.map((m) => (
-          <div key={m.key} className={cx('card p-5 transition-all', form[m.key] ? 'border-zred/40' : 'opacity-90')}>
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex gap-4">
-                <span className={cx('grid h-11 w-11 shrink-0 place-items-center', form[m.key] ? 'bg-zred text-white' : 'bg-panel2 text-neutral-400')}><m.icon size={19} /></span>
-                <div>
-                  <div className="font-cond font-bold uppercase tracking-wider">{m.name}</div>
-                  <p className="mt-1 text-sm text-neutral-400">{m.desc}</p>
-                  <span className="chip mt-2.5 bg-white/5 text-neutral-400">{m.env}</span>
-                </div>
+        <div className={cx('card p-5 transition-all', form.codEnabled ? 'border-zred/40' : 'opacity-90')}>
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex gap-4">
+              <span className={cx('grid h-11 w-11 shrink-0 place-items-center', form.codEnabled ? 'bg-zred text-white' : 'bg-panel2 text-neutral-400')}><Banknote size={19} /></span>
+              <div>
+                <div className="font-cond font-bold uppercase tracking-wider">Cash on Delivery</div>
+                <p className="mt-1 text-sm text-neutral-400">Customer pays the courier on arrival. Most popular in BD.</p>
+                <span className="chip mt-2.5 bg-emerald-500/15 text-emerald-400">Live</span>
               </div>
-              <Toggle checked={form[m.key]} onChange={(v) => setForm({ ...form, [m.key]: v })} />
             </div>
-            <div className="mt-4 border-t border-line pt-4">
-              <Field label={m.noteLabel} hint="customers see this text under the method at checkout">
-                <textarea
-                  value={form.paymentNotes[m.noteKey]}
-                  onChange={(e) => setForm({ ...form, paymentNotes: { ...form.paymentNotes, [m.noteKey]: e.target.value } })}
-                  rows={2}
-                  className="field resize-none text-xs"
-                />
-              </Field>
-            </div>
+            <Toggle checked={form.codEnabled} onChange={(v) => setForm({ ...form, codEnabled: v })} />
           </div>
-        ))}
-      </div>
+          <div className="mt-4 border-t border-line pt-4">
+            <Field label="Checkout instruction" hint="customers see this text under the method at checkout">
+              <textarea
+                value={form.paymentNotes.cod}
+                onChange={(e) => setForm({ ...form, paymentNotes: { ...form.paymentNotes, cod: e.target.value } })}
+                rows={2}
+                className="field resize-none text-xs"
+              />
+            </Field>
+          </div>
+        </div>
 
-      <div className="card p-5">
-        <h3 className="font-display text-lg">BKASH MERCHANT NUMBER</h3>
-        <p className="mt-1 text-sm text-neutral-400">Displayed at checkout next to the bKash wallet field.</p>
-        <input
-          value={form.bkashMerchant}
-          onChange={(e) => setForm({ ...form, bkashMerchant: e.target.value })}
-          className="field mt-3 max-w-xs num-font"
-          placeholder="01700-000000"
-        />
+        <div className="card p-5">
+          <div className="flex items-center gap-2">
+            <Clock size={15} className="text-neutral-500" />
+            <h3 className="font-cond font-bold uppercase tracking-wider text-neutral-300">Not integrated yet</h3>
+          </div>
+          <p className="mt-2 text-sm text-neutral-400">
+            These methods appear at checkout once their gateway integration ships — until then
+            they are hidden from customers.
+          </p>
+          <ul className="mt-4 space-y-3">
+            {GATEWAY_QUEUE.map((m) => (
+              <li key={m.name} className="flex items-start gap-3 border border-line bg-panel/40 p-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center bg-panel2 text-neutral-500"><m.icon size={16} /></span>
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-center gap-2 font-cond text-sm font-semibold uppercase tracking-wide text-neutral-300">
+                    {m.name}
+                    <span className="chip bg-white/5 text-[9px] text-neutral-500">gateway pending</span>
+                  </span>
+                  <span className="mt-0.5 block text-xs text-neutral-500">{m.desc}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       <div className="card flex items-start gap-3 p-5">
         <Info size={17} className="mt-0.5 shrink-0 text-zred" />
         <div className="text-sm text-neutral-400">
-          <b className="text-white">Demonstration notice:</b> this prototype never processes real payments. Method toggles and instructions only change what customers see during the demo checkout flow — no gateway credentials exist and no money moves.
+          <b className="text-white">Online payments:</b> no gateway is configured in this build. Disabling
+          Cash on Delivery leaves checkout without a payment method — orders cannot be placed.
         </div>
       </div>
     </div>
