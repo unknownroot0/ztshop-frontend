@@ -284,7 +284,7 @@ user-visible; **larger** = needs a new component or interaction model.
 | 1 | Storefront quick wins — small fixes across shop, product, cart and page chrome | 10 |
 | 2 | Conversion & checkout UX — mini-cart, inline validation, address picker | 3 |
 | 3 | Admin console UX & Activity log 2.0 — detailed entries with diffs, filters, CSV export | 7 |
-| 4 | Real data layer — MySQL/MariaDB & PostgreSQL persistence + server-side limit enforcement | 4 (3 done, 1 remaining) |
+| 4 | Real data layer — MySQL/MariaDB & PostgreSQL persistence + server-side limit enforcement + zero-touch DB init | 5 (4 done, 1 remaining) |
 | 5 | De-demo & production hardening — credentials, privileges, disclaimers, simulated subsystems | 5 |
 
 ### Phase 1 — Storefront quick wins
@@ -436,9 +436,10 @@ deployment seeds and owns its own database.
   Supabase and other PostgreSQL hosting providers (`DB_CONNECTION=pgsql`).
   No requirement to migrate data from MariaDB or MySQL.
 
-Today all shop state (cart, orders, RBAC, banners, limits, backups) lives in
-`localStorage`; Laravel only provides auth, routing, RBAC route guards and
-the page shell.
+Checkout is already server-side (carts, orders, coupons and the §25.4 limit
+engine run against the database — see items below); the storefront catalog
+still boots from the `SEED_*` demo constants and the admin console still
+writes its demo state to `localStorage` until the remaining item is done.
 
 - [x] **Dual-database readiness** (medium) — the shop must be deployable on
   either option with zero migration edits. *(done — `.env.mysql.example`
@@ -489,6 +490,28 @@ the page shell.
   `scripts/test-phase4-api.sh` — clamped add, valid placement, 25-unit
   bypass rejected (`guest_value`+`max_units`+`product_max`), coupon message
   parity. Client checks unchanged as instant feedback.)*
+
+- [x] **Zero-touch database initialization** (WordPress-style) — providing
+  the `.env` credentials is the only step: on the first successful
+  connection the app creates every table, relationship and index and seeds
+  the default data by itself; later connections detect the existing
+  installation and preserve all data. *(done —
+  `App\Support\Installer\DatabaseBootstrapper` inspects the configured
+  connection on every request (`EnsureDatabaseInstalled` global middleware,
+  prepended in `bootstrap/app.php`) and under a storage lock runs `migrate`
+  + seed-if-empty when the migrations/users tables are absent; pending
+  additive migrations are applied to existing installs without touching
+  data, and seeding only runs when the users table is empty so nothing is
+  ever overwritten; a missing MySQL/MariaDB or PostgreSQL database is
+  created from the credentials (WordPress behaviour,
+  `SHOP_AUTO_CREATE_DATABASE`) and the sqlite demo file is auto-created;
+  unreachable credentials render a branded setup screen (HTTP 503, JSON for
+  API clients) instead of a stack trace; `php artisan db:auto-init
+  [--status]` is the explicit CLI entry point and no `.sql` files exist —
+  schema stays 100% Laravel migrations. Verified: fresh sqlite installs +
+  seeds via the first web request and via `.env`-only credentials, second
+  run preserves inserted probe data, pending migration auto-applies, demo
+  database untouched, portability audit stays green.)*
 
 ### Phase 5 — De-demo & production hardening
 
@@ -567,8 +590,12 @@ npm run dev                  # Vite dev server, then `php artisan serve`
 configurations, not a replication/migration strategy.** Option A (shared
 hosting): `cp .env.mysql.example .env` — MariaDB on MySQL-compatible hosts.
 Option B (free hosting & testing, e.g. Supabase): `cp .env.pgsql.example .env`.
-Then fill credentials, `php artisan key:generate`, `php artisan migrate
---seed` — the same migrations run on all three flavors;
+Then fill credentials and `php artisan key:generate` — that is the only
+manual step: on the first successful connection the app runs the migrations
+and seeds the default data by itself (WordPress-style zero-touch bootstrap,
+see Phase 4) and later connections preserve all data. `php artisan migrate
+--seed` and `php artisan db:auto-init --status` remain available for
+explicit control. The same migrations run on all three flavors;
 `bash ../scripts/audit-db-portability.sh` verifies portability before and
 after the switch. Data never migrates between flavors — each deployment
 seeds and owns its own database.
@@ -582,13 +609,15 @@ zerotwo-shop/
 │   ├── Http/Controllers/Api/                      # storefront JSON API (Phase 4)
 │   ├── Http/Middleware/HandleInertiaRequests.php  # shared props: auth, flash, shop
 │   ├── Http/Middleware/EnsureUserHasRole.php      # admin RBAC route guard
+│   ├── Http/Middleware/EnsureDatabaseInstalled.php # zero-touch DB bootstrap (first request installs)
 │   ├── Services/CartRules.php                     # §25.4 engine (server-side port)
-│   ├── Support/                                   # Pricing, RulesContext, ShopSerializer
+│   ├── Support/                                   # Pricing, RulesContext, ShopSerializer + Installer/DatabaseBootstrapper (auto-install)
 │   └── Models/                                    # User, Category, Product, Order, OrderItem, Cart(+Item), limits, Coupon, Banner, Review, ShippingZone, Setting
 ├── bootstrap/app.php                        # middleware + 'role' alias registration
 ├── config/
 │   ├── shop.php                             # pricing engine parity (৳1290 + size surcharges)
-│   └── roles.php                            # admin RBAC matrix parity
+│   ├── roles.php                            # admin RBAC matrix parity
+│   └── installer.php                        # zero-touch DB bootstrap switches (SHOP_AUTO_INSTALL*)
 ├── database/migrations/                     # users(+role), cache, jobs, catalog, orders
 ├── database/seeders/DatabaseSeeder.php      # 7 admin RBAC accounts + customers + catalog
 ├── docs/screenshots/                        # images used by this README

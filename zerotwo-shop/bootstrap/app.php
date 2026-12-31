@@ -12,6 +12,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Zero-touch database bootstrap (WordPress-style): runs before any
+        // session/auth/DB-backed middleware, auto-installs tables + default
+        // data on the first successful connection and preserves all data
+        // afterwards. Bad credentials render a branded setup screen (503)
+        // instead of a stack trace.
+        $middleware->prepend(\App\Http\Middleware\EnsureDatabaseInstalled::class);
+
         $middleware->web(append: [
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
