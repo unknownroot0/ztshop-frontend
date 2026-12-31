@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react'
 import { Link } from '../lib/router'
 import { ArrowRight, MapPin, Phone, Mail } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { CATEGORIES } from '../lib/data'
 import { cx } from '../lib/utils'
 
 const SOCIALS = [
@@ -53,7 +52,7 @@ function MottoBand() {
 }
 
 export default function Footer() {
-  const { subscribeNewsletter, toast } = useStore()
+  const { subscribeNewsletter, toast, categories } = useStore()
   const [email, setEmail] = useState('')
   const [sent, setSent] = useState(false)
 
@@ -113,7 +112,7 @@ export default function Footer() {
         <div>
           <h4 className="font-cond text-sm font-semibold uppercase tracking-widest text-white">Collections</h4>
           <ul className="mt-4 space-y-2.5 text-sm text-neutral-400">
-            {CATEGORIES.map((c) => (
+            {categories.map((c) => (
               <li key={c.id}><Link to={`/shop/${c.id}`} className="hover:text-zred">{c.name}</Link></li>
             ))}
           </ul>

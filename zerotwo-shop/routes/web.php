@@ -4,6 +4,10 @@ use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\ClientInfoController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\Admin\AdminBannerController;
+use App\Http\Controllers\Api\Admin\AdminCatalogController;
+use App\Http\Controllers\Api\Admin\AdminCouponController;
 use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +33,34 @@ Route::prefix('api')->name('api.')->group(function () {
     Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
     Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
     Route::get('/orders/{number}', [OrderController::class, 'show'])->where('number', '[A-Z0-9\-]+')->name('orders.show');
+
+    Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+    Route::delete('/reviews/{id}', [ReviewController::class, 'destroy'])->where('id', '[A-Za-z0-9\-]+')->name('reviews.destroy');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin API (Phase 4 — admin console CRUD over the controllers). The
+| demo RBAC lives client-side for now; wire ['auth', 'role'] here with the
+| real guard + config/roles.php once Laravel authentication is enabled.
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('api/admin')->name('api.admin.')->group(function () {
+    Route::post('/catalog/reset', [AdminCatalogController::class, 'resetDemo'])->name('catalog.reset');
+    Route::post('/catalog/rename-team', [AdminCatalogController::class, 'renameTeam'])->name('catalog.rename-team');
+
+    Route::post('/products', [AdminCatalogController::class, 'store'])->name('products.store');
+    Route::patch('/products/{slug}', [AdminCatalogController::class, 'update'])->where('slug', '[A-Za-z0-9\-]+')->name('products.update');
+    Route::delete('/products/{slug}', [AdminCatalogController::class, 'destroy'])->where('slug', '[A-Za-z0-9\-]+')->name('products.destroy');
+
+    Route::post('/coupons', [AdminCouponController::class, 'store'])->name('coupons.store');
+    Route::patch('/coupons/{code}', [AdminCouponController::class, 'update'])->where('code', '[A-Za-z0-9\-]+')->name('coupons.update');
+    Route::delete('/coupons/{code}', [AdminCouponController::class, 'destroy'])->where('code', '[A-Za-z0-9\-]+')->name('coupons.destroy');
+
+    Route::post('/banners', [AdminBannerController::class, 'store'])->name('banners.store');
+    Route::patch('/banners/{id}', [AdminBannerController::class, 'update'])->where('id', '[0-9]+')->name('banners.update');
+    Route::delete('/banners/{id}', [AdminBannerController::class, 'destroy'])->where('id', '[0-9]+')->name('banners.destroy');
 });
 
 /*

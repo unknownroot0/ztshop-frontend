@@ -9,10 +9,17 @@ import type {
 import {
   PRODUCTS, SEED_REVIEWS, SEED_COUPONS, SEED_SETTINGS, SEED_BANNERS, SEED_ORDERS, ROLE_PERMISSIONS,
   SEED_LIMITS, SEED_PRODUCT_LIMITS, SEED_NAV_LINKS, SEED_MOTTOS, SEED_HOME_SECTIONS, SEED_SHIP_ZONES,
-  ADMIN_ROLES,
+  ADMIN_ROLES, CATEGORIES,
 } from './data'
 import { uid, nextOrderId, lineTotal } from './utils'
 import { maxAddableForProduct, type AddResult } from './cartRules'
+import {
+  fetchCatalog, adminSaveProduct, adminDeleteProduct, adminRenameTeam, adminResetCatalog,
+  adminSaveCoupon, adminDeleteCoupon, adminSaveBanner, adminDeleteBanner,
+  serverAddReview, serverDeleteReview, type CategoryInfo, type CatalogPayload,
+} from './api'
+
+export type { CategoryInfo }
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -46,11 +53,14 @@ const LOG_ACTION_SECTIONS: [RegExp, AdminSection][] = [
 export interface Toast { id: string; msg: string; kind: 'ok' | 'warn' | 'info' }
 
 interface Store {
-  // catalog
+  // catalog (Phase 4 — hydrated from /api/catalog; writes go to the controllers)
   products: Product[]
-  upsertProduct: (p: Product) => void
-  deleteProduct: (id: string) => void
-  resetProducts: () => void
+  /** Storefront collections from the database (offline fallback: CATEGORIES). */
+  categories: CategoryInfo[]
+  upsertProduct: (p: Product) => Promise<{ ok: boolean; product: Product; persisted: boolean; error?: string }>
+  deleteProduct: (id: string) => Promise<{ ok: boolean; persisted: boolean }>
+  resetProducts: () => Promise<{ ok: boolean; persisted: boolean }>
+  renameTeam: (from: string, to: string) => Promise<{ ok: boolean; updated?: number; persisted: boolean; error?: string }>
   productBySlugOrId: (key: string) => Product | undefined
   // settings
   settings: Settings
@@ -108,8 +118,8 @@ interface Store {
   editOrder: (id: string, patch: { items?: OrderItem[]; subtotal?: number; total?: number; shipping?: number; discount?: number; address?: Order['address']; payment?: string }, note: string) => void
   // coupons
   coupons: Coupon[]
-  saveCoupon: (c: Coupon) => void
-  deleteCoupon: (id: string) => void
+  saveCoupon: (c: Coupon) => Promise<{ ok: boolean; persisted: boolean; error?: string }>
+  deleteCoupon: (id: string) => Promise<{ ok: boolean; persisted: boolean }>
   validateCoupon: (code: string, subtotal: number) => { ok: boolean; error?: string; coupon?: Coupon }
   applyCouponUse: (code: string) => void
   /** Coupon applied to the active cart — lives in the store so it survives navigation/reload. */
@@ -129,8 +139,8 @@ interface Store {
   removeNewsletter: (id: string) => void
   // banners
   banners: Banner[]
-  saveBanner: (b: Banner) => void
-  deleteBanner: (id: string) => void
+  saveBanner: (b: Banner) => Promise<{ ok: boolean; persisted: boolean; error?: string }>
+  deleteBanner: (id: string) => Promise<{ ok: boolean; persisted: boolean }>
   // dynamic storefront content (Phase 3)
   navLinks: NavLinkT[]
   saveNavLink: (l: NavLinkT) => void
@@ -167,7 +177,10 @@ interface Store {
 const Ctx = createContext<Store | null>(null)
 
 const LS = {
-  products: 'zt_products', settings: 'zt_settings', cart: 'zt_cart', wishlist: 'zt_wishlist',
+  /* Phase 4 hydration: products/categories cache the full server catalog
+     (v2 — the pre-hydration key held a partial demo overlay map). */
+  products: 'zt_products_v2', categories: 'zt_categories',
+  settings: 'zt_settings', cart: 'zt_cart', wishlist: 'zt_wishlist',
   users: 'zt_users', session: 'zt_session', orders: 'zt_orders', coupons: 'zt_coupons',
   reviews: 'zt_reviews', newsletter: 'zt_newsletter', banners: 'zt_banners', logs: 'zt_logs',
   adminUnlocked: 'zt_admin_unlocked', reviewsHidden: 'zt_reviews_hidden', recent: 'zt_recent',
@@ -178,13 +191,10 @@ const LS = {
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [products, setProducts] = useState<Product[]>(() => {
-    const saved = load<Record<string, Product> | null>(LS.products, null)
-    if (!saved) return PRODUCTS
-    return PRODUCTS.map((p) => (saved[p.id] ? { ...p, ...saved[p.id] } : p)).concat(
-      Object.values(saved).filter((s) => !PRODUCTS.some((p) => p.id === s.id)).map((s) => ({ ...s })),
-    )
-  })
+  /* Phase 4 — catalog hydrates from /api/catalog; the cached copy (or the
+     SEED_* dataset offline) boots first so the paint is synchronous. */
+  const [products, setProducts] = useState<Product[]>(() => load<Product[]>(LS.products, PRODUCTS))
+  const [categories, setCategories] = useState<CategoryInfo[]>(() => load<CategoryInfo[]>(LS.categories, CATEGORIES))
   const [settings, setSettings] = useState<Settings>(() => {
     const saved = load<Partial<Settings> | null>(LS.settings, null)
     const merged = { ...SEED_SETTINGS, ...(saved ?? {}) }
@@ -289,20 +299,58 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const updateSettings = (patch: Partial<Settings>) => setSettings((prev) => ({ ...prev, ...patch }))
 
-  // ---------- catalog ----------
+  // ---------- catalog (Phase 4 — hydrated + write-through) ----------
+  /* Full-list cache under LS.products (v2) — the server is the source of
+     truth; the cache only keeps the storefront paintable while offline. */
   const persistProducts = (list: Product[]) => {
     setProducts(list)
-    const map: Record<string, Product> = {}
-    for (const p of list) map[p.id] = p
-    save(LS.products, map)
+    save(LS.products, list)
   }
-  const upsertProduct = (p: Product) => {
+
+  /* Replace every hydrated slice with the server payload (first paint from
+     the DB, and the catalog-reset response reuses the same path). */
+  const hydrateCatalog = (payload: CatalogPayload) => {
+    setCategories(payload.categories)
+    save(LS.categories, payload.categories)
+    persistProducts(payload.products)
+    setCoupons(payload.coupons)
+    setBanners(payload.banners)
+    setReviews(payload.reviews)
+    setLimits(payload.limits)
+    setProductLimits(payload.productLimits)
+    setShipZones(payload.shipZones)
+    setSettings((prev) => ({ ...prev, ...payload.pricing }))
+  }
+
+  /* Hydrate once per page load. Failure keeps the cached/SEED boot data —
+     the storefront stays usable offline (documented fallback). */
+  useEffect(() => {
+    let alive = true
+    fetchCatalog().then((payload) => { if (payload && alive) hydrateCatalog(payload) }).catch(() => { /* offline — keep cache */ })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const upsertProduct = async (p: Product) => {
     const isNew = !products.some((x) => x.id === p.id)
+    const res = await adminSaveProduct(p, isNew)
+    if (res.ok && res.row) {
+      const row = res.row
+      persistProducts(isNew ? [...products, row] : products.map((x) => (x.id === row.id ? row : x)))
+      addLog(isNew ? 'product.create' : 'product.update', isNew ? `Created ${p.name}` : `Updated ${p.name}`, { target: p.name, severity: isNew ? 'success' : 'info' })
+      return { ok: true, product: row, persisted: res.reachable }
+    }
+    if (!res.ok) {
+      return { ok: false, product: p, persisted: false, error: res.error }
+    }
+    /* API unreachable — offline demo fallback keeps the console usable */
     persistProducts(isNew ? [...products, p] : products.map((x) => (x.id === p.id ? p : x)))
     addLog(isNew ? 'product.create' : 'product.update', isNew ? `Created ${p.name}` : `Updated ${p.name}`, { target: p.name, severity: isNew ? 'success' : 'info' })
+    return { ok: true, product: p, persisted: false }
   }
-  const deleteProduct = (id: string) => {
+  const deleteProduct = async (id: string) => {
     const gone = products.find((p) => p.id === id)
+    const res = await adminDeleteProduct(id)
     persistProducts(products.filter((p) => p.id !== id))
     setProductLimits((prev) => {
       if (!prev[id]) return prev
@@ -311,11 +359,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return copy
     })
     addLog('product.delete', `Deleted ${gone?.name ?? id}`, { target: gone?.name ?? id, severity: 'critical' })
+    return { ok: true, persisted: res?.ok === true }
   }
-  const resetProducts = () => {
+  const resetProducts = async () => {
+    const payload = await adminResetCatalog()
+    if (payload) {
+      hydrateCatalog(payload)
+      addLog('catalog.reset', 'Catalog restored to the shipped demo dataset', { severity: 'critical' })
+      return { ok: true, persisted: true }
+    }
+    /* offline — restore the bundled demo dataset locally */
     localStorage.removeItem(LS.products)
     setProducts(PRODUCTS)
-    addLog('catalog.reset', 'Restored original demo catalog — all catalog edits discarded', { severity: 'critical' })
+    addLog('catalog.reset', 'Restored original demo catalog (offline) — all catalog edits discarded', { severity: 'critical' })
+    return { ok: true, persisted: false }
+  }
+  const renameTeam = async (from: string, to: string) => {
+    const res = await adminRenameTeam(from, to)
+    if (res === null) {
+      /* offline — legacy local propagation */
+      persistProducts(products.map((p) => (p.team === from ? { ...p, team: to } : p)))
+      return { ok: true, persisted: false }
+    }
+    if (!res.ok) {
+      return { ok: false, persisted: true, error: res.error }
+    }
+    persistProducts(products.map((p) => (p.team === from ? { ...p, team: to } : p)))
+    return { ok: true, updated: res.updated, persisted: true }
   }
   const productBySlugOrId = (key: string) => products.find((p) => p.slug === key || p.id === key)
 
@@ -530,10 +600,28 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setOrders((prev) => prev.map((o) => (o.id === id
       ? { ...o, ...patch, timeline: [...o.timeline, { status: o.status, ts: new Date().toISOString(), note }] } : o)))
 
-  // ---------- coupons ----------
-  const saveCoupon = (c: Coupon) =>
+  // ---------- coupons (Phase 4 — write-through) ----------
+  const saveCoupon = async (c: Coupon) => {
+    const isNew = !coupons.some((x) => x.id === c.id)
+    const res = await adminSaveCoupon(c, isNew)
+    if (res.ok && res.row) {
+      const row = res.row
+      setCoupons((prev) => (isNew ? [...prev, row] : prev.map((x) => (x.id === row.id ? row : x))))
+      return { ok: true, persisted: res.reachable }
+    }
+    if (!res.ok) {
+      return { ok: false, persisted: false, error: res.error }
+    }
+    /* offline — local fallback */
     setCoupons((prev) => (prev.some((x) => x.id === c.id) ? prev.map((x) => (x.id === c.id ? c : x)) : [...prev, c]))
-  const deleteCoupon = (id: string) => setCoupons((prev) => prev.filter((x) => x.id !== id))
+    return { ok: true, persisted: false }
+  }
+  const deleteCoupon = async (id: string) => {
+    const gone = coupons.find((x) => x.id === id)
+    const res = gone ? await adminDeleteCoupon(gone.code) : null
+    setCoupons((prev) => prev.filter((x) => x.id !== id))
+    return { ok: true, persisted: res?.ok === true }
+  }
   const validateCoupon = (code: string, subtotal: number) => {
     const c = coupons.find((x) => x.code.toUpperCase() === code.toUpperCase().trim())
     if (!c || !c.active) return { ok: false, error: 'Invalid or expired code.' }
@@ -551,12 +639,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }
   const removeCoupon = () => setAppliedCoupon(null)
 
-  // ---------- reviews ----------
-  const addReview = (r: Omit<Review, 'id' | 'date'>) =>
-    setReviews((prev) => [{ ...r, id: uid('r-'), date: new Date().toISOString().slice(0, 10) }, ...prev])
+  // ---------- reviews (Phase 4 — hydrated; writes persist too) ----------
+  const addReview = (r: Omit<Review, 'id' | 'date'>) => {
+    const optimistic: Review = { ...r, id: uid('r-'), date: new Date().toISOString().slice(0, 10) }
+    setReviews((prev) => [optimistic, ...prev])
+    /* the server row is canonical (id 'r'+pk) — swap it in when it lands; on
+       failure the optimistic review stays (offline demo behaviour). */
+    serverAddReview(r).then((saved) => {
+      if (saved) setReviews((prev) => prev.map((x) => (x.id === optimistic.id ? saved : x)))
+    }).catch(() => { /* keep optimistic row */ })
+  }
   const deleteReview = (id: string) => {
     setReviews((prev) => prev.filter((x) => x.id !== id))
     setReviewsHidden((prev) => prev.filter((x) => x !== id))
+    serverDeleteReview(id).catch(() => { /* already removed locally */ })
   }
   const setReviewVisible = (id: string, visible: boolean) =>
     setReviewsHidden((prev) => (visible ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -570,10 +666,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }
   const removeNewsletter = (id: string) => setNewsletter((prev) => prev.filter((x) => x.id !== id))
 
-  // ---------- banners ----------
-  const saveBanner = (b: Banner) =>
+  // ---------- banners (Phase 4 — write-through) ----------
+  const saveBanner = async (b: Banner) => {
+    const isNew = !banners.some((x) => x.id === b.id)
+    const res = await adminSaveBanner(b, isNew)
+    if (res.ok && res.row) {
+      const row = res.row
+      setBanners((prev) => (isNew ? [...prev, row] : prev.map((x) => (x.id === row.id ? row : x))))
+      return { ok: true, persisted: res.reachable }
+    }
+    if (!res.ok) {
+      return { ok: false, persisted: false, error: res.error }
+    }
+    /* offline — local fallback */
     setBanners((prev) => (prev.some((x) => x.id === b.id) ? prev.map((x) => (x.id === b.id ? b : x)) : [...prev, b]))
-  const deleteBanner = (id: string) => setBanners((prev) => prev.filter((x) => x.id !== id))
+    return { ok: true, persisted: false }
+  }
+  const deleteBanner = async (id: string) => {
+    const res = await adminDeleteBanner(id)
+    setBanners((prev) => prev.filter((x) => x.id !== id))
+    return { ok: true, persisted: res?.ok === true }
+  }
 
   // ---------- dynamic storefront content (Phase 3) ----------
   const saveNavLink = (l: NavLinkT) =>
@@ -664,7 +777,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }
 
   const value: Store = {
-    products, upsertProduct, deleteProduct, resetProducts, productBySlugOrId,
+    products, categories, upsertProduct, deleteProduct, resetProducts, renameTeam, productBySlugOrId,
     settings, updateSettings,
     limits, updateLimits, productLimits, setProductLimit, customerLimits, setCustomerLimit, resetLimits,
     cart, addToCart, updateCartQty, removeCartItem, clearCart, cartCount, cartSubtotal,

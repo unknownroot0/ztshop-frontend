@@ -60,6 +60,9 @@ final class ShopSerializer
         if ($p->size_stock) {
             $out['sizeStock'] = $p->size_stock;
         }
+        if (!empty($p->images)) {
+            $out['images'] = $p->images;
+        }
         return $out;
     }
 
@@ -151,7 +154,7 @@ final class ShopSerializer
         return $out;
     }
 
-    /** Demo Review shape (id = 'r' + pk). */
+    /** Demo Review shape (id = 'r' + pk; date is Y-m-d like lib/data.ts seeds). */
     public static function review($r): array
     {
         $out = [
@@ -161,7 +164,7 @@ final class ShopSerializer
             'rating' => (int) $r->rating,
             'title' => $r->title ?? '',
             'body' => $r->body ?? '',
-            'date' => $r->created_at?->toISOString() ?? now()->toISOString(),
+            'date' => $r->created_at?->format('Y-m-d') ?? now()->format('Y-m-d'),
             'verified' => (bool) $r->verified,
         ];
         return $out;

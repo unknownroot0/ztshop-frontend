@@ -5,7 +5,6 @@ import { useLocation } from '../../lib/router'
 import { bdt, cx, uid, fileToDataUrl, discountedBase } from '../../lib/utils'
 import ProductVisual from '../../components/ProductVisual'
 import { Modal, PageHead, TH, TD, TableWrap, Toggle, ConfirmDialog, EmptyState, EmptyRow, Field } from './ui'
-import { CATEGORIES } from '../../lib/data'
 import type { Product, Category, Pattern, Size } from '../../lib/types'
 
 const PATTERNS: Pattern[] = ['plain', 'stripes', 'hoops', 'sash', 'half', 'center', 'gradient', 'shoulder']
@@ -19,7 +18,7 @@ const blank = (): Product => ({
 })
 
 export default function AdminProducts() {
-  const { products, upsertProduct, deleteProduct, resetProducts, toast } = useStore()
+  const { products, categories, upsertProduct, deleteProduct, resetProducts, toast } = useStore()
   const [q, setQ] = useState('')
   /* Phase 3 quick-jump palette: /admin/products?q=<name> pre-fills the filter */
   const loc = useLocation()
@@ -70,7 +69,7 @@ export default function AdminProducts() {
   const openNew = () => { setEditing(blank()); setIsNew(true) }
   const openEdit = (p: Product) => { setEditing({ ...p }); setIsNew(false) }
 
-  const save = () => {
+  const save = async () => {
     if (!editing) return
     const errs: typeof errors = {}
     if (!editing.name.trim()) errs.name = 'Product name is required.'
@@ -78,14 +77,19 @@ export default function AdminProducts() {
     setErrors(errs)
     if (Object.keys(errs).length > 0) return
     const p = { ...editing, slug: editing.slug || editing.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') }
-    upsertProduct(p)
+    /* Phase 4 — writes go through the controllers (database-backed catalog) */
+    const res = await upsertProduct(p)
+    if (!res.ok) {
+      toast(res.error ?? 'The store rejected this product', 'warn')
+      return
+    }
     setEditing(null)
-    toast(isNew ? 'Product created' : 'Product updated')
+    toast(res.persisted ? (isNew ? 'Product created' : 'Product updated') : 'Saved in this browser — store API unreachable', res.persisted ? 'ok' : 'warn')
   }
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!confirming) return
-    deleteProduct(confirming.id)
+    await deleteProduct(confirming.id)
     toast(`${confirming.name} deleted`)
     setConfirming(null)
   }
@@ -105,7 +109,7 @@ export default function AdminProducts() {
         </div>
         <select value={cat} onChange={(e) => setCat(e.target.value)} className="field !w-auto">
           <option value="">All collections</option>
-          {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
         <button onClick={() => setConfirmReset(true)} className="btn btn-dark !py-2.5 text-xs">Restore demo catalog</button>
       </div>
@@ -179,7 +183,7 @@ export default function AdminProducts() {
             </Field>
             <Field label="Collection">
               <select value={editing.category} onChange={(e) => setEditing({ ...editing, category: e.target.value as Category })} className="field">
-                {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </Field>
             <Field label="League / Group">
@@ -320,9 +324,9 @@ export default function AdminProducts() {
       <ConfirmDialog
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
-        onConfirm={() => { resetProducts(); toast('Demo catalog restored'); setConfirmReset(false) }}
+        onConfirm={async () => { const r = await resetProducts(); toast(r.persisted ? 'Demo catalog restored' : 'Restored locally — store API unreachable', r.persisted ? 'ok' : 'warn'); setConfirmReset(false) }}
         title="Restore the demo catalog?"
-        message="All products you created or edited in this browser will be discarded and the original demo catalog restored."
+        message="All catalog edits — created or changed products, here and in the store database — will be discarded and the shipped demo catalog restored."
         confirmLabel="Restore catalog"
       />
     </div>

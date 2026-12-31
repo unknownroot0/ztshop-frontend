@@ -5,6 +5,7 @@
  * `null` on network failure so screens can fall back to the pure-demo flow
  * (e.g. static previews) without breaking.
  */
+import type { Banner, Coupon, Product, Review, Settings, ShipZone, PurchaseLimitsConfig, ProductLimit } from './types'
 import type { CartItem, Order } from './types'
 import type { CartViolation } from './cartRules'
 
@@ -71,4 +72,128 @@ export interface PlaceOrderPayload {
 export async function serverPlaceOrder(payload: PlaceOrderPayload): Promise<ServerOrderResult | null> {
   const r = await jsonFetch('/api/orders', 'POST', payload) as ServerOrderResult | null
   return r && typeof r.ok === 'boolean' ? r : null
+}
+
+/* ---------------- catalog hydration (Phase 4 — DB-backed catalog) ---------------- */
+
+export interface CategoryInfo {
+  id: string
+  name: string
+  tagline: string
+}
+
+/** GET /api/catalog — everything the client store boots from, from the DB. */
+export interface CatalogPayload {
+  ok: boolean
+  categories: CategoryInfo[]
+  products: Product[]
+  productLimits: Record<string, ProductLimit>
+  limits: PurchaseLimitsConfig
+  coupons: Coupon[]
+  banners: Banner[]
+  reviews: Review[]
+  shipZones: ShipZone[]
+  pricing: Partial<Settings>
+  currency?: string
+}
+
+export async function fetchCatalog(): Promise<CatalogPayload | null> {
+  const r = await jsonFetch('/api/catalog', 'GET') as CatalogPayload | null
+  return r && r.ok && Array.isArray(r.products) ? r : null
+}
+
+/* ---------------- admin CRUD (Phase 4 — writes go to the controllers) ---------------- */
+
+export interface AdminWriteResult<T> {
+  ok: boolean
+  /** The canonical server row (present on success). */
+  row?: T
+  /** Server validation message, when rejected. */
+  error?: string
+  /** HTTP status (0-ish when unreachable → callers fall back locally). */
+  reachable: boolean
+}
+
+const ERR = (r: unknown): string => {
+  const e = r as { error?: string; message?: string }
+  return e?.error ?? e?.message ?? 'The store rejected this change.'
+}
+
+/** POST/PATCH /api/admin/products — `isNew` picks the verb. */
+export async function adminSaveProduct(p: Product, isNew: boolean): Promise<AdminWriteResult<Product>> {
+  const body = { ...p, images: p.images ?? null } as Record<string, unknown>
+  const r = isNew
+    ? await jsonFetch('/api/admin/products', 'POST', body)
+    : await jsonFetch(`/api/admin/products/${encodeURIComponent(p.slug)}`, 'PATCH', body)
+  if (r === null) return { ok: true, row: p, reachable: false } // offline — caller keeps the local write
+  const res = r as { ok?: boolean; product?: Product; error?: string; message?: string }
+  return res.ok && res.product
+    ? { ok: true, row: res.product, reachable: true }
+    : { ok: false, error: ERR(res), reachable: true }
+}
+
+export async function adminDeleteProduct(slug: string): Promise<{ ok: boolean; reachable: boolean } | null> {
+  const r = await jsonFetch(`/api/admin/products/${encodeURIComponent(slug)}`, 'DELETE')
+  if (r === null) return null
+  return { ok: Boolean((r as { ok?: boolean }).ok), reachable: true }
+}
+
+/** POST /api/admin/catalog/rename-team — server propagates to every product. */
+export async function adminRenameTeam(from: string, to: string): Promise<{ ok: boolean; updated?: number; error?: string } | null> {
+  const r = await jsonFetch('/api/admin/catalog/rename-team', 'POST', { from, to })
+  if (r === null) return null
+  const res = r as { ok?: boolean; updated?: number; error?: string; message?: string }
+  return { ok: Boolean(res.ok), updated: res.updated, error: res.ok ? undefined : ERR(res) }
+}
+
+/** POST /api/admin/catalog/reset — restore the shipped demo catalog; returns the refreshed payload. */
+export async function adminResetCatalog(): Promise<CatalogPayload | null> {
+  const r = await jsonFetch('/api/admin/catalog/reset', 'POST', {}) as (CatalogPayload & { ok?: boolean }) | null
+  return r && r.ok && Array.isArray(r.products) ? r : null
+}
+
+export async function adminSaveCoupon(c: Coupon, isNew: boolean): Promise<AdminWriteResult<Coupon>> {
+  const r = isNew
+    ? await jsonFetch('/api/admin/coupons', 'POST', c)
+    : await jsonFetch(`/api/admin/coupons/${encodeURIComponent(c.code)}`, 'PATCH', c)
+  if (r === null) return { ok: true, row: c, reachable: false }
+  const res = r as { ok?: boolean; coupon?: Coupon; error?: string; message?: string }
+  return res.ok && res.coupon
+    ? { ok: true, row: res.coupon, reachable: true }
+    : { ok: false, error: ERR(res), reachable: true }
+}
+
+export async function adminDeleteCoupon(code: string): Promise<{ ok: boolean; reachable: boolean } | null> {
+  const r = await jsonFetch(`/api/admin/coupons/${encodeURIComponent(code)}`, 'DELETE')
+  if (r === null) return null
+  return { ok: Boolean((r as { ok?: boolean }).ok), reachable: true }
+}
+
+export async function adminSaveBanner(b: Banner, isNew: boolean): Promise<AdminWriteResult<Banner>> {
+  const r = isNew
+    ? await jsonFetch('/api/admin/banners', 'POST', b)
+    : await jsonFetch(`/api/admin/banners/${encodeURIComponent(b.id.replace(/^b/, ''))}`, 'PATCH', b)
+  if (r === null) return { ok: true, row: b, reachable: false }
+  const res = r as { ok?: boolean; banner?: Banner; error?: string; message?: string }
+  return res.ok && res.banner
+    ? { ok: true, row: res.banner, reachable: true }
+    : { ok: false, error: ERR(res), reachable: true }
+}
+
+export async function adminDeleteBanner(id: string): Promise<{ ok: boolean; reachable: boolean } | null> {
+  const r = await jsonFetch(`/api/admin/banners/${encodeURIComponent(id.replace(/^b/, ''))}`, 'DELETE')
+  if (r === null) return null
+  return { ok: Boolean((r as { ok?: boolean }).ok), reachable: true }
+}
+
+/* ---------------- storefront reviews (writes persist too) ---------------- */
+
+export async function serverAddReview(r: Omit<Review, 'id' | 'date'>): Promise<Review | null> {
+  const res = await jsonFetch('/api/reviews', 'POST', r) as { ok?: boolean; review?: Review } | null
+  return res?.ok && res.review ? res.review : null
+}
+
+export async function serverDeleteReview(id: string): Promise<boolean> {
+  const res = await jsonFetch(`/api/reviews/${encodeURIComponent(id)}`, 'DELETE') as { ok?: boolean } | null
+  return Boolean(res?.ok)
 }

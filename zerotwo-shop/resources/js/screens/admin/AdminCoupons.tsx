@@ -14,7 +14,7 @@ export default function AdminCoupons() {
 
   const blank = (): Coupon => ({ id: uid('c-'), code: '', kind: 'percent', value: 10, minOrder: 1500, active: true, uses: 0 })
 
-  const save = () => {
+  const save = async () => {
     const errs: typeof errors = {}
     if (!editing!.code.trim()) errs.code = 'Coupon code is required.'
     if (editing!.kind !== 'shipping' && (!Number.isFinite(editing!.value) || editing!.value <= 0)) errs.value = 'Value must be greater than zero.'
@@ -30,7 +30,12 @@ export default function AdminCoupons() {
       if (before.minOrder !== editing!.minOrder) changes.push({ field: 'Min order (৳)', from: before.minOrder, to: editing!.minOrder })
       if (before.active !== editing!.active) changes.push({ field: 'Active', from: before.active ? 'On' : 'Off', to: editing!.active ? 'On' : 'Off' })
     }
-    saveCoupon({ ...editing!, code })
+    /* Phase 4 — coupons persist through the controller (unique codes enforced server-side) */
+    const res = await saveCoupon({ ...editing!, code })
+    if (!res.ok) {
+      toast(res.error ?? 'The store rejected this coupon', 'warn')
+      return
+    }
     addLog('coupon.save', `${code} (${editing!.kind})`, {
       target: code,
       severity: before ? 'info' : 'success',
@@ -38,12 +43,12 @@ export default function AdminCoupons() {
       meta: { kind: editing!.kind, value: editing!.value, minOrder: editing!.minOrder },
     })
     setEditing(null)
-    toast(isNew ? 'Coupon created' : 'Coupon updated')
+    toast(res.persisted ? (isNew ? 'Coupon created' : 'Coupon updated') : 'Saved in this browser — store API unreachable', res.persisted ? 'ok' : 'warn')
   }
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!confirming) return
-    deleteCoupon(confirming.id)
+    await deleteCoupon(confirming.id)
     addLog('coupon.delete', `Deleted coupon ${confirming.code}`, { target: confirming.code, severity: 'critical' })
     toast(`Coupon ${confirming.code} deleted`)
     setConfirming(null)
@@ -78,7 +83,7 @@ export default function AdminCoupons() {
               <TD className="num-font">{bdt(c.minOrder)}</TD>
               <TD>{c.uses}×</TD>
               <TD>
-                <Toggle checked={c.active} onChange={(v) => saveCoupon({ ...c, active: v })} />
+                <Toggle checked={c.active} onChange={async (v) => { const r = await saveCoupon({ ...c, active: v }); if (!r.ok) toast(r.error ?? 'Update rejected', 'warn') }} />
               </TD>
               <TD>
                 <div className="flex justify-end gap-1.5">
@@ -126,7 +131,7 @@ export default function AdminCoupons() {
         onClose={() => setConfirming(null)}
         onConfirm={confirmDelete}
         title="Delete this coupon?"
-        message={`Coupon “${confirming?.code ?? ''}” will stop working immediately at cart and checkout. This demo action cannot be undone.`}
+        message={`Coupon “${confirming?.code ?? ''}” will stop working immediately at cart and checkout. This action cannot be undone.`}
         confirmLabel="Delete coupon"
       />
     </div>

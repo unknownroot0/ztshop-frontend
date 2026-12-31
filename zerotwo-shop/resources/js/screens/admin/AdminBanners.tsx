@@ -34,18 +34,23 @@ export default function AdminBanners() {
 
   const blank = (slot: Banner['slot']): Banner => ({ id: uid('b-'), slot, title: '', subtitle: '', active: true })
 
-  const save = () => {
+  const save = async () => {
     if (!editing!.title.trim()) { toast('Title is required', 'warn'); return }
     const before = banners.find((b) => b.id === editing!.id)
-    saveBanner(editing!)
+    /* Phase 4 — banners persist through the controller */
+    const res = await saveBanner(editing!)
+    if (!res.ok) {
+      toast(res.error ?? 'The store rejected this banner', 'warn')
+      return
+    }
     addLog('banner.save', `${editing!.slot}: ${editing!.title.slice(0, 40)}`, { target: `${editing!.slot} · ${editing!.title.slice(0, 40)}`, severity: before ? 'info' : 'success' })
     setEditing(null)
-    toast(isNew ? 'Banner created' : 'Banner updated — live on storefront')
+    toast(res.persisted ? (isNew ? 'Banner created' : 'Banner updated — live on storefront') : 'Saved in this browser — store API unreachable', res.persisted ? 'ok' : 'warn')
   }
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!confirming) return
-    deleteBanner(confirming.id)
+    await deleteBanner(confirming.id)
     addLog('banner.delete', `Deleted ${confirming.slot} banner — “${confirming.title.slice(0, 40)}”`, { target: confirming.slot, severity: 'critical' })
     toast('Banner deleted')
     setConfirming(null)
@@ -132,7 +137,7 @@ export default function AdminBanners() {
                       <div className="mt-2 font-cond font-semibold uppercase tracking-wide text-white">{b.title}</div>
                       {b.subtitle && <div className="mt-1 text-sm text-neutral-400">{b.subtitle}</div>}
                     </div>
-                    <Toggle checked={b.active} onChange={(v) => saveBanner({ ...b, active: v })} />
+                    <Toggle checked={b.active} onChange={async (v) => { const r = await saveBanner({ ...b, active: v }); if (!r.ok) toast(r.error ?? 'Update rejected', 'warn') }} />
                   </div>
                   <div className="mt-4 flex gap-2">
                     <button onClick={() => { setEditing({ ...b }); setIsNew(false) }} className="chip bg-white/5 text-neutral-300 hover:bg-white/15"><Pencil size={12} /> Edit</button>
@@ -321,7 +326,7 @@ export default function AdminBanners() {
         onClose={() => setConfirming(null)}
         onConfirm={confirmDelete}
         title="Delete this banner?"
-        message={`The ${confirming?.slot ?? ''} content “${confirming?.title ?? ''}” disappears from the storefront immediately. This demo action cannot be undone.`}
+        message={`The ${confirming?.slot ?? ''} content “${confirming?.title ?? ''}” disappears from the storefront immediately. This action cannot be undone.`}
         confirmLabel="Delete banner"
       />
       <ConfirmDialog

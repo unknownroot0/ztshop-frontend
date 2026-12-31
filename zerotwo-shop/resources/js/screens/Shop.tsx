@@ -2,7 +2,6 @@ import {  useMemo, useState, useEffect, useRef  } from 'react'
 import { Link, useParams, useSearchParams } from '../lib/router'
 import { SlidersHorizontal, X, ChevronRight } from 'lucide-react'
 import { useStore } from '../lib/store'
-import { CATEGORIES } from '../lib/data'
 import { cx, SIZE_ORDER } from '../lib/utils'
 import ProductCard from '../components/ProductCard'
 import type { Category, Size } from '../lib/types'
@@ -20,7 +19,7 @@ const SORTS = [
 export default function Shop() {
   const { category } = useParams()
   const [sp, setSp] = useSearchParams()
-  const { products } = useStore()
+  const { products, categories } = useStore()
 
   const q = sp.get('q') ?? ''
   const team = sp.get('team') ?? ''
@@ -51,7 +50,7 @@ export default function Shop() {
   }, [sp])
 
   const cat = (category as Category | undefined)
-  const catInfo = CATEGORIES.find((c) => c.id === cat)
+  const catInfo = categories.find((c) => c.id === cat)
 
   const teams = useMemo(() => {
     const pool = products.filter((p) => (!cat || p.category === cat))

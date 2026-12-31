@@ -11,6 +11,7 @@ use App\Models\PurchaseLimit;
 use App\Models\Review;
 use App\Models\ShippingZone;
 use App\Models\User;
+use App\Support\DemoCatalog;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -52,47 +53,23 @@ class DatabaseSeeder extends Seeder
             'email' => 'nusrat@example.com',
         ]);
 
-        // Storefront categories (mirrors CATEGORIES in lib/data.ts).
-        $categories = [
-            ['slug' => 'club', 'name' => 'Club Kits', 'kind' => 'club', 'sort' => 1],
-            ['slug' => 'national', 'name' => 'National Teams', 'kind' => 'national', 'sort' => 2],
-            ['slug' => 'cricket', 'name' => 'Cricket World Cup', 'kind' => 'cricket', 'sort' => 3],
-            ['slug' => 'retro', 'name' => 'Retro Classics', 'kind' => 'retro', 'sort' => 4],
-            ['slug' => 'accessories', 'name' => 'Accessories', 'kind' => 'accessories', 'sort' => 5],
-        ];
-
-        foreach ($categories as $category) {
+        // Storefront categories (mirrors CATEGORIES in lib/data.ts — shared
+        // demo dataset in App\Support\DemoCatalog, also used by the admin's
+        // "Restore demo catalog" action).
+        foreach (DemoCatalog::categories() as $category) {
             Category::query()->create($category);
         }
 
         // §25.2 demo products (slug = demo product id) so the server-side
         // limits and reviews attach to the exact products the plan references.
-        $cat = ['club' => 'club', 'national' => 'national', 'cricket' => 'cricket', 'retro' => 'retro', 'accessories' => 'accessories'];
-        $demoProducts = [
-            ['slug' => 'barca-home-25', 'name' => 'FC Barcelona 25/26 Home Kit', 'team' => 'FC Barcelona', 'kind' => 'club', 'league' => 'La Liga', 'type' => 'Home Kit', 'kit' => ['primary' => '#004d98', 'secondary' => '#a50044', 'pattern' => 'stripes'], 'badge' => 'BESTSELLER', 'featured' => true, 'trending' => true, 'rating' => 4.9, 'reviews_count' => 412, 'stock' => 156, 'description' => 'Iconic blaugrana vertical stripes in official-style club cut.'],
-            ['slug' => 'barca-away-25', 'name' => 'FC Barcelona 25/26 Away Kit', 'team' => 'FC Barcelona', 'kind' => 'club', 'league' => 'La Liga', 'type' => 'Away Kit', 'kit' => ['primary' => '#e8b93c', 'secondary' => '#101014', 'pattern' => 'gradient'], 'badge' => 'NEW', 'rating' => 4.7, 'stock' => 88, 'description' => 'Golden away strip with dark fade.'],
-            ['slug' => 'rma-home-25', 'name' => 'Real Madrid 25/26 Home Kit', 'team' => 'Real Madrid', 'kind' => 'club', 'league' => 'La Liga', 'type' => 'Home Kit', 'kit' => ['primary' => '#f6f6f4', 'secondary' => '#1c2541', 'pattern' => 'plain', 'numberColor' => '#1c2541'], 'badge' => 'BESTSELLER', 'featured' => true, 'trending' => true, 'rating' => 4.9, 'reviews_count' => 395, 'stock' => 170, 'description' => 'Pure blanco home shirt with royal navy trim.'],
-            ['slug' => 'mun-home-25', 'name' => 'Manchester United 25/26 Home Kit', 'team' => 'Manchester United', 'kind' => 'club', 'league' => 'Premier League', 'type' => 'Home Kit', 'kit' => ['primary' => '#da0a20', 'secondary' => '#101014', 'pattern' => 'plain'], 'badge' => 'HOT', 'featured' => true, 'trending' => true, 'rating' => 4.8, 'reviews_count' => 366, 'stock' => 148, 'description' => 'Legendary red shirt with black collar detail.'],
-            ['slug' => 'arg-home-25', 'name' => 'Argentina 3-Star Home Kit', 'team' => 'Argentina', 'kind' => 'national', 'league' => 'CONMEBOL', 'type' => 'Home Kit', 'kit' => ['primary' => '#75aadb', 'secondary' => '#ffffff', 'pattern' => 'stripes', 'numberColor' => '#101014'], 'badge' => 'BESTSELLER', 'featured' => true, 'trending' => true, 'season' => '2025', 'rating' => 4.9, 'reviews_count' => 452, 'stock' => 198, 'description' => 'World-champion albiceleste sky blue and white stripes.'],
-            ['slug' => 'bra-home-25', 'name' => 'Brazil 2025 Home Kit', 'team' => 'Brazil', 'kind' => 'national', 'league' => 'CONMEBOL', 'type' => 'Home Kit', 'kit' => ['primary' => '#ffdf1b', 'secondary' => '#009739', 'pattern' => 'plain', 'numberColor' => '#009739'], 'badge' => 'BESTSELLER', 'featured' => true, 'season' => '2025', 'rating' => 4.9, 'reviews_count' => 421, 'stock' => 187, 'description' => 'The canarinho yellow with green trim.'],
-            ['slug' => 'ban-odi-25', 'name' => 'Bangladesh Cricket ODI Jersey 2025', 'team' => 'Bangladesh', 'kind' => 'cricket', 'league' => 'ICC', 'type' => 'ODI Kit', 'kit' => ['primary' => '#006a4e', 'secondary' => '#f42a41', 'pattern' => 'plain', 'numberColor' => '#ffffff'], 'badge' => 'BESTSELLER', 'featured' => true, 'trending' => true, 'season' => '2025', 'rating' => 4.9, 'reviews_count' => 476, 'stock' => 210, 'description' => 'The official-style Tigers ODI shirt in deep green with red flash stripes, breathable mesh back panel and embroidered BCB-inspired crest. Built for Mirpur heat and Chittagong humidity alike.'],
-            ['slug' => 'retro-barca-92', 'name' => 'FC Barcelona Retro 1992 Home', 'team' => 'FC Barcelona', 'kind' => 'retro', 'league' => 'La Liga', 'type' => 'Retro Kit', 'kit' => ['primary' => '#004d98', 'secondary' => '#a50044', 'pattern' => 'stripes', 'numberColor' => '#f7d460'], 'badge' => 'LIMITED', 'season' => '1992', 'rating' => 4.8, 'stock' => 36, 'discount_pct' => 15, 'description' => 'Wembley 1992 — the shirt of the first European Cup. Wide collar, classic Meyba-era cut and blaugrana stripes in vintage tones. A collector piece.'],
-            ['slug' => 'acc-ball-train', 'name' => 'ZT Training Football', 'team' => 'ZERO TWO', 'kind' => 'accessories', 'league' => 'Equipment', 'type' => 'Training Ball', 'kit' => ['primary' => '#f6f6f4', 'secondary' => '#101014', 'pattern' => 'plain'], 'rating' => 4.6, 'stock' => 132, 'base_price' => 990, 'is_jersey' => false, 'sizes' => ['OS'], 'description' => 'Machine-stitched training ball with high-air retention bladder. Built for club practice and street sessions. Size 5.'],
-        ];
-
-        foreach ($demoProducts as $dp) {
+        // Full 60-product parity with lib/data.ts — no filler rows needed.
+        foreach (DemoCatalog::products() as $dp) {
             $kind = $dp['kind'];
             unset($dp['kind']);
             Product::query()->create($dp + [
-                'category_id' => Category::query()->where('kind', $cat[$kind])->value('id'),
-                'sizes' => $dp['sizes'] ?? ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'],
-                'is_jersey' => $dp['is_jersey'] ?? true,
-                'base_price' => $dp['base_price'] ?? 1290,
+                'category_id' => Category::query()->where('kind', $kind)->value('id'),
             ]);
         }
-
-        // Extra factory catalog so the API phase has depth to serve.
-        Product::factory()->count(12)->create();
 
         // §25.1 global cart limits — SEED_LIMITS parity.
         PurchaseLimit::query()->create([
@@ -112,12 +89,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // §25.2 per-product limits — the plan's example table.
-        $limitsBySlug = [
-            'barca-home-25' => ['min' => 1, 'max_per_order' => 5, 'max_per_customer' => null, 'allow_multiple' => true],
-            'barca-away-25' => ['min' => 1, 'max_per_order' => 3, 'max_per_customer' => null, 'allow_multiple' => true],
-            'retro-barca-92' => ['min' => 1, 'max_per_order' => 2, 'max_per_customer' => null, 'allow_multiple' => true],
-            'acc-ball-train' => ['min' => 2, 'max_per_order' => 10, 'max_per_customer' => null, 'allow_multiple' => true],
-        ];
+        $limitsBySlug = DemoCatalog::productLimits();
         foreach ($limitsBySlug as $slug => $l) {
             $pid = Product::query()->where('slug', $slug)->value('id');
             if ($pid) {

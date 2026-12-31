@@ -4,20 +4,25 @@ import { useStore } from '../../lib/store'
 import { bdt } from '../../lib/utils'
 import ProductVisual from '../../components/ProductVisual'
 import { PageHead, TH, TD, TableWrap } from './ui'
-import { CATEGORIES } from '../../lib/data'
 
 export default function AdminCategories() {
-  const { products, upsertProduct, toast } = useStore()
+  const { products, categories, renameTeam, toast } = useStore()
   const [renaming, setRenaming] = useState<string | null>(null)
   const [newName, setNewName] = useState('')
 
   const teams = Array.from(new Set(products.filter((p) => p.category === 'club' || p.category === 'national' || p.category === 'cricket').map((p) => p.team)))
 
-  const rename = (oldName: string) => {
-    const affected = products.filter((p) => p.team === oldName)
-    for (const p of affected) upsertProduct({ ...p, team: newName })
+  const rename = async (oldName: string) => {
+    /* Phase 4 — the server propagates the rename to every product row */
+    const res = await renameTeam(oldName, newName)
+    if (!res.ok) {
+      toast(res.error ?? 'Rename rejected by the store', 'warn')
+      return
+    }
     setRenaming(null)
-    toast(`Renamed “${oldName}” → “${newName}” on ${affected.length} product(s)`)
+    toast(res.persisted
+      ? `Renamed “${oldName}” → “${newName}” on ${res.updated ?? 0} product(s)`
+      : `Renamed locally — store API unreachable`)
   }
 
   return (
@@ -26,7 +31,7 @@ export default function AdminCategories() {
 
       {/* categories */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {CATEGORIES.map((c) => {
+        {categories.map((c) => {
           const items = products.filter((p) => p.category === c.id)
           return (
             <div key={c.id} className="card p-5">

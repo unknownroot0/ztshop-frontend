@@ -6,9 +6,9 @@ black / charcoal / red storefront plus a full admin console, built on
 
 > **Demo project.** No real payments or third-party integrations — Cash on
 > Delivery is the only live payment method (bKash / Nagad / card return when
-> their gateway integrations ship), and the storefront catalog still boots
-> from `SEED_*` demo constants until the last Phase 4 item lands. All prices
-> in **৳ BDT**. Persistence is real: MySQL/MariaDB **or** PostgreSQL (or the
+> their gateway integrations ship). All prices
+> in **৳ BDT**. Persistence is real: the catalog, carts, orders, coupons,
+> banners and reviews live in MySQL/MariaDB **or** PostgreSQL (or the
 > sqlite demo default) via `.env`, with zero-touch bootstrap — Phase 4 & 5
 > of the improvement roadmap below.
 
@@ -456,9 +456,9 @@ deployment seeds and owns its own database.
   No requirement to migrate data from MariaDB or MySQL.
 
 Checkout is already server-side (carts, orders, coupons and the §25.4 limit
-engine run against the database — see items below); the storefront catalog
-still boots from the `SEED_*` demo constants and the admin console still
-writes its demo state to `localStorage` until the remaining item is done.
+engine run against the database — see items below). With the last item done,
+the whole catalog is database-backed too: the storefront hydrates from
+`/api/catalog` and the admin console writes through the controllers.
 
 - [x] **Dual-database readiness** (medium) — the shop must be deployable on
   either option with zero migration edits. *(done — `.env.mysql.example`
@@ -486,15 +486,40 @@ writes its demo state to `localStorage` until the remaining item is done.
   server's canonical order id (`ZT-10432`, invoice `ZT-INV-10432`), stock is
   decremented server-side. Totals verified line-for-line against the client
   engine: unit ৳1590 = (৳1290 + 2 print fees), subtotal ৳3180, 10% ZT10
-  discount ৳318, shipping ৳80, total ৳2942. Remaining for full de-demo:
-  storefront hydration from `/api/catalog` (UI still boots from `SEED_*`
-  constants) and admin console CRUD through controllers — tracked as its own
-  item below.)*
-- [ ] **Storefront hydration & admin CRUD over the API** (larger) — switch
+  discount ৳318, shipping ৳80, total ৳2942.)*
+- [x] **Storefront hydration & admin CRUD over the API** (larger) — switch
   `store.tsx` bootstrapping from the `SEED_*` constants to `/api/catalog` so
   the storefront serves its catalog from MySQL/MariaDB or PostgreSQL, and
   move the admin console's product/category/coupon/banner screens from
-  `localStorage` writes to the controllers.
+  `localStorage` writes to the controllers. *(done — `GET /api/catalog`
+  now carries the whole hydration payload (categories, all 60 demo products,
+  §25 limits, coupons, banners, reviews, shipping zones, pricing settings)
+  and `StoreProvider` replaces its boot state with it on mount; a cached
+  copy in localStorage (`zt_products_v2`, versioned so the old partial-overlay
+  format is ignored) keeps the paint synchronous and the storefront usable
+  offline, with the `SEED_*` constants as the no-API fallback. Admin writes
+  go through new same-origin session endpoints — `POST/PATCH/DELETE
+  /api/admin/products/{slug}`, `POST /api/admin/catalog/rename-team`,
+  `POST /api/admin/catalog/reset`, coupon CRUD by code and banner CRUD by id
+  (`routes/web.php`, `app/Http/Controllers/Api/Admin/*`) — and every store
+  mutation reconciles with the canonical server row, surfacing "saved in
+  this browser — store API unreachable" when the API is down (offline demo
+  fallback preserved). Product galleries now persist: additive migration
+  `000006_add_images_to_products_table` (auto-applied by the zero-touch
+  bootstrap). "Restore demo catalog" re-seeds from `App\Support\DemoCatalog`
+  — the same dataset `DatabaseSeeder` ships (generated mechanically from
+  `lib/data.ts` via `scripts/dump-demo-catalog.mts`, full 60-product parity;
+  the seeder's 12 factory filler rows are gone). The storefront review form
+  and the admin delete now persist too (`POST/DELETE /api/reviews`), and
+  hydrated review ids are the canonical `r`+pk. Verified in-browser: fresh
+  admin bootstrap → products screen renders 60 DB rows; create/edit/delete
+  a product through the modal lands in the database; coupon and banner
+  toggles persist; the storefront ticker/footer/shop render from hydration.
+  Regression test: repo-root `scripts/test-phase4-admin-crud.sh` — 22
+  checks across hydration payload, product CRUD, rename propagation,
+  validation, coupon uniqueness, banner CRUD, review writes and the
+  demo-catalog reset; `scripts/test-phase4-api.sh` (cart/order totals)
+  stays green.)*
 - [x] **Server-side cart & limits enforcement** (larger) — port the §25.4
   validation engine (`cartRules.ts`) to a backend service so limits cannot
   be bypassed from the browser; keep the client-side checks as instant
@@ -536,8 +561,8 @@ writes its demo state to `localStorage` until the remaining item is done.
 
 Strips every demonstration affordance so the codebase can ship to real
 users. Shipped in one round (before Phase 4's last item, by explicit
-direction) — the remaining `SEED_*` catalog bootstrapping stays documented
-as the final Phase 4 leftover.
+direction); the `SEED_*` catalog bootstrapping it left documented as the
+final Phase 4 leftover has since been replaced by `/api/catalog` hydration.
 
 - [x] **Remove demo credentials everywhere** — the admin sign-in
   quick-access role buttons and the shared `admin123` hint, the storefront
@@ -608,12 +633,13 @@ as the final Phase 4 leftover.
 | Pages | Inertia (`inertiajs/inertia-laravel` + `@inertiajs/react` v3) |
 | Frontend | React 19, TypeScript, Vite 8 + `laravel-vite-plugin` |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) |
-| Demo state | `localStorage` for catalog UI, console preferences and RBAC with `storage`-event sync — checkout, limits and orders are server-enforced against the database (Phase 4); accounts carry no shipped credentials (Phase 5) |
+| Demo state | Catalog (products/categories/coupons/banners/reviews/limits) hydrates from `/api/catalog` and admin catalog writes go through the controllers (Phase 4); console preferences, RBAC and order snapshots stay `localStorage` with `storage`-event sync; accounts carry no shipped credentials (Phase 5) |
 
 **Surface:** 42 routes → 39 Inertia pages (14 storefront, 8 account, 17 admin)
-backed by 17 admin screen implementations, plus 11 storefront JSON endpoints
-(`/api/catalog`, `/api/client-info`, `/api/cart/*`, `/api/orders/*`) behind the
-same session + CSRF.
+backed by 17 admin screen implementations, plus 11 storefront and 11 admin
+JSON endpoints (`/api/catalog`, `/api/client-info`, `/api/cart/*`,
+`/api/orders/*`, `/api/reviews`, `/api/admin/*` — catalog hydration, cart &
+§25.4 enforcement, admin CRUD) behind the same session + CSRF.
 
 ## Quickstart
 
@@ -670,15 +696,15 @@ zerotwo-shop/
 │   ├── shop.php                             # pricing engine parity (৳1290 + size surcharges)
 │   ├── roles.php                            # admin RBAC matrix parity
 │   └── installer.php                        # zero-touch DB bootstrap switches (SHOP_AUTO_INSTALL*)
-├── database/migrations/                     # users(+role), cache, jobs, catalog, orders
-├── database/seeders/DatabaseSeeder.php      # demo catalog + limits; users get random passwords (Phase 5)
+├── database/migrations/                     # users(+role), cache, jobs, catalog, orders (+ images column)
+├── database/seeders/DatabaseSeeder.php      # demo catalog (App\Support\DemoCatalog) + limits; users get random passwords (Phase 5)
 ├── docs/screenshots/                        # images used by this README
 ├── resources/js/
 │   ├── app.tsx                              # createInertiaApp bootstrap
 │   ├── lib/router.tsx                       # react-router → Inertia compatibility layer
-│   ├── lib/store.tsx                        # demo store (localStorage) — cart, orders, RBAC, real-IP logs
+│   ├── lib/store.tsx                        # store — hydrated from /api/catalog; catalog writes go through the controllers
 │   ├── lib/cartRules.ts                     # §25.4 validation engine (client-side instant feedback; enforced server-side since Phase 4)
-│   ├── lib/api.ts                           # storefront API client — server cart validation & order placement
+│   ├── lib/api.ts                           # API client — catalog hydration, cart/order placement, admin CRUD, review writes
 │   ├── lib/types.ts                         # ORDER_FLOW, limits, roles & nav types
 │   ├── lib/data.ts                          # seed data (nav links, mottos, zones, demo orders…)
 │   ├── components/                          # SiteLayout, Header, Footer, cards…
@@ -702,18 +728,20 @@ zerotwo-shop/
   and `useSearchParams` with the react-router signatures, backed by `@inertiajs/react`.
   Navigation runs through real Inertia visits while the screens keep their original
   code. Route parameters travel as the `params` page prop.
-- **Admin state is localStorage on purpose.** The prototype still writes the
-  admin console's shop mutations to localStorage (Phase 4's last item wires
-  them to the controllers); Laravel provides routing, the §25.4 server
-  enforcement, the real data layer and the page shell.
+- **Admin console writes go through the API.** The catalog screens (products,
+  categories/teams, coupons, banners) call the controllers under
+  `routes/web.php` → `app/Http/Controllers/Api/Admin/*` and reconcile with
+  the canonical server rows; `localStorage` keeps console preferences, RBAC
+  and the order snapshot client-side. Laravel provides routing, the §25.4
+  server enforcement and the real data layer.
 
 ## Demo disclaimer
 
 - No real payments are processed; **Cash on Delivery is the only live payment
   method** (bKash / Nagad / card appear as "gateway pending" until integrated).
-- Catalog, orders and limits reset with the browser (localStorage) or by
-  re-running `php artisan migrate --seed`.
-- The storefront catalog still boots from `SEED_*` constants — hydration from
-  `/api/catalog` is the remaining Phase 4 item.
+- The catalog lives in the database: it resets by re-running
+  `php artisan migrate --seed` or via the admin's "Restore demo catalog"
+  (`POST /api/admin/catalog/reset`); order snapshots and console preferences
+  stay browser-local.
 - No shipped credentials exist: the first `/admin` visitor creates the owning
   Super Admin; every seeded database account has a random unpublished password.
