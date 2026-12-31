@@ -144,22 +144,53 @@ black / charcoal / red storefront plus a full admin console, built on
 ## Accounts & first-run setup (no shipped credentials)
 
 Phase 5 removed every published credential — no `admin123`, no demo
-quick-access role buttons, no seeded demo customers in the UI. How access
-works now:
+quick-access role buttons, no seeded demo customers in the UI. Access is
+now **real server-side authentication** (Laravel session guard, CSRF, rate
+limiting, hashed passwords):
 
-1. **First run** — the first visitor of `/admin` gets a setup screen
-   (WordPress `install.php` semantics) and creates the owning **Super
-   Admin** account. Nothing is displayed or published again.
-2. **Team accounts** — Super Admins invite further admins from
-   **Admin Users** with a role and a temporary password (minimum 8
-   characters, shared privately).
-3. **Customers** — self-register through the storefront `/register` page.
+1. **First run — the console is locked.** Every seeded staff account has an
+   unusable random password and `password_set_at = NULL`, so nobody can
+   sign in until the owning **Super Admin** claims the console: the first
+   visitor of `/admin` proves server access with **`ADMIN_SETUP_TOKEN`**
+   from `.env` and sets their own password (WordPress `install.php`
+   semantics, without the open-to-the-internet footgun). The token is asked
+   for once and never again.
+2. **Team passwords** — from **Admin → Users → "Database accounts"**, the
+   Super Admin sets a password for each admin (minimum 10 characters with
+   letters + numbers). With **"must change at next sign-in"** the teammate
+   signs in once with the temporary password and is then forced through
+   `/admin/setup-password` to set their own before the console opens.
+   Issuing/resetting a password also kills that teammate's live sessions.
+3. **Normal sign-in** — `/admin/login` posts to `/api/auth/login` (5
+   attempts / minute per IP+email, throttled 429 afterwards). Suspended
+   admins are refused at the door; suspension also blocks every section
+   server-side (`EnsureUserHasRole`).
+4. **Server-side enforcement** — `/admin/*` pages and `/api/admin/*` CRUD
+   run through `['auth', 'staff.ready', 'role']`: an authenticated, active
+   admin whose password is claimed and whose role passes the
+   `config/roles.php` matrix. Unauthenticated `/admin` visits land on
+   `/admin/login`; anonymous API calls get `401` JSON; password-owing
+   admins are redirected to the forced setup screen (`409` on JSON calls).
+5. **Customers** — self-register through the storefront `/register` page.
 
-Server-side seeds (the database `users` table) carry **random passwords**
-that are never printed anywhere — they exist for the upcoming auth layer,
-not for sign-in.
+Regression suites: `scripts/test-phase5-auth.sh` (34 checks) and
+`scripts/test-phase4-admin-crud.sh` (25 checks, now authenticating first).
 
-Guests can browse but are subject to guest cart limits (configurable).
+### Hosting checklist (deploying this for real)
+
+- **Set `ADMIN_SETUP_TOKEN`** in `.env` to a long random value (`php
+  artisan tinker --execute="echo bin2hex(random_bytes(20));"`) — it is the
+  one-time key that unlocks the first-run setup.
+- Run `php artisan migrate` (or just start serving — the zero-touch
+  bootstrap applies everything automatically) and `npm run build`.
+- Set `APP_URL` to the real domain, `APP_DEBUG=false`, and keep
+  `DB_CONNECTION=mysql` / `pgsql` with real credentials (Option A/B).
+- Terminate TLS in front of the app (session cookie is `same-origin`).
+- The demo database ships with **no usable credentials** — first-run setup
+  is mandatory, which is exactly what you want when hosting.
+- Known demo limitations: payments are COD-only (no gateway), customer
+  registration/password-reset are client-side only, and no outbound mail
+  (`MAIL_MAILER=log`) — wire those before charging real money.
 
 ---
 

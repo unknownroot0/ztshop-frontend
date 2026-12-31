@@ -130,6 +130,39 @@ class PageController extends Controller
 
     // ---- admin console ----
 
+    /**
+     * Admin sign-in screen — public entry point. An authenticated admin who
+     * already completed password setup goes straight to the console; one
+     * still owing a password is sent to the forced setup screen.
+     */
+    public function adminLogin(Request $request): \Inertia\Response
+    {
+        $user = $request->user();
+
+        if ($user && $user->role === 'admin') {
+            return redirect()->to(
+                $user->password_set_at === null ? '/admin/setup-password' : '/admin'
+            );
+        }
+
+        return $this->render('Admin/Login', $request);
+    }
+
+    /**
+     * Forced first-run password setup (password_set_at NULL) — the only page
+     * an authenticated-but-not-ready admin can reach.
+     */
+    public function adminSetupPassword(Request $request): \Inertia\Response
+    {
+        $user = $request->user();
+
+        if ($user && $user->role === 'admin' && $user->password_set_at !== null) {
+            return redirect()->to('/admin');
+        }
+
+        return $this->render('Admin/SetupPassword', $request);
+    }
+
     public function adminOverview(Request $request): \Inertia\Response
     {
         return $this->render('Admin/Overview', $request);

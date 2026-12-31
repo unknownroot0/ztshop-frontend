@@ -5,6 +5,7 @@ import { formatDate, cx, uid } from '../../lib/utils'
 import { ADMIN_ROLES, SECTION_LABELS } from '../../lib/data'
 import type { AdminRole, AdminSection, User, CustomRole } from '../../lib/types'
 import { Modal, PageHead, TH, TD, TableWrap, StatCard, ConfirmDialog, Field } from './ui'
+import ServerStaffPanel from './ServerStaffPanel'
 
 const SECTION_ORDER: AdminSection[] = [
   'overview', 'products', 'categories', 'variations', 'inventory', 'limits', 'orders', 'customers',
@@ -184,6 +185,9 @@ export default function AdminUsers() {
           </div>
         }
       />
+
+      {/* Hosting mode — the real database roster with password issuing (Super Admin only). */}
+      <ServerStaffPanel />
 
       {!isSuper && (
         <div className="card flex items-start gap-3 border-amber-500/30 p-4">

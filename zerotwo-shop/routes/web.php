@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\Admin\AdminBannerController;
 use App\Http\Controllers\Api\Admin\AdminCatalogController;
 use App\Http\Controllers\Api\Admin\AdminCouponController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\Auth\AuthController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,13 +41,38 @@ Route::prefix('api')->name('api.')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Admin API (Phase 4 — admin console CRUD over the controllers). The
-| demo RBAC lives client-side for now; wire ['auth', 'role'] here with the
-| real guard + config/roles.php once Laravel authentication is enabled.
+| Auth API — real session authentication for the admin console.
+| login/logout/bootstrap are public (bootstrap additionally gated by
+| ADMIN_SETUP_TOKEN server-side); everything else requires a session.
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('api/admin')->name('api.admin.')->group(function () {
+Route::prefix('api/auth')->name('api.auth.')->group(function () {
+    Route::post('/login', [AuthController::class, 'login'])->name('login');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/bootstrap', [AuthController::class, 'bootstrap'])->name('bootstrap');
+    Route::get('/bootstrap-emails', [AuthController::class, 'bootstrapEmails'])->name('bootstrap-emails');
+
+    Route::middleware('auth')->group(function () {
+        Route::post('/password', [AuthController::class, 'setOwnPassword'])->name('password');
+
+        Route::middleware('role:super_admin')->group(function () {
+            Route::get('/staff', [AuthController::class, 'staff'])->name('staff');
+            Route::post('/staff/{id}/password', [AuthController::class, 'setStaffPassword'])
+                ->where('id', '[0-9]+')->name('staff.password');
+        });
+    });
+});
+
+/*
+|--------------------------------------------------------------------------
+| Admin API (Phase 4 CRUD) — now server-guarded: an authenticated, active
+| admin who has completed password setup ('staff.ready') and passes the
+| RBAC matrix ('role', config/roles.php). The console is no longer open.
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('api/admin')->name('api.admin.')->middleware(['auth', 'staff.ready', 'role'])->group(function () {
     Route::post('/catalog/reset', [AdminCatalogController::class, 'resetDemo'])->name('catalog.reset');
     Route::post('/catalog/rename-team', [AdminCatalogController::class, 'renameTeam'])->name('catalog.rename-team');
 
@@ -104,12 +130,17 @@ Route::prefix('account')->name('account.')->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Admin console — demo RBAC resolves on the client; wire the real guard with
-| ->middleware(['auth', 'role']) + config/roles.php once auth is enabled
+| Admin console — real guards. /admin/login and /admin/setup-password are
+| public (they ARE the entry points); every other page requires an
+| authenticated admin whose password is claimed and whose role passes the
+| config/roles.php matrix. Servers enforce; the React gates mirror.
 |--------------------------------------------------------------------------
 */
 
-Route::prefix('admin')->name('admin.')->group(function () {
+Route::get('/admin/login', [PageController::class, 'adminLogin'])->name('admin.login');
+Route::get('/admin/setup-password', [PageController::class, 'adminSetupPassword'])->name('admin.setup-password');
+
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'staff.ready', 'role'])->group(function () {
     Route::get('/', [PageController::class, 'adminOverview'])->name('overview');
     Route::get('/products', [PageController::class, 'adminProducts'])->name('products');
     Route::get('/categories', [PageController::class, 'adminCategories'])->name('categories');

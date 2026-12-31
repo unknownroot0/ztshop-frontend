@@ -25,6 +25,11 @@ class EnsureUserHasRole
             abort(403, 'Admin access required.');
         }
 
+        // Suspended staff keep their password but lose every section.
+        if ($user->admin_status === 'suspended') {
+            abort(403, 'This admin account has been suspended.');
+        }
+
         if ($roles !== []) {
             $adminRole = $user->admin_role ?? 'super_admin';
 

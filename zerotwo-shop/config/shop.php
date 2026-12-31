@@ -62,4 +62,19 @@ return [
     // The storefront remains a front-end demonstration: no real payments,
     // authentication or order fulfilment until the API phase lands.
     'demo_mode' => (bool) env('SHOP_DEMO_MODE', true),
+
+    /*
+    |------------------------------------------------------------------
+    | First-run admin setup token (hosting readiness)
+    |------------------------------------------------------------------
+    | The first time someone opens /admin, the owning Super Admin must
+    | prove server access by entering this token (from .env) before they
+    | can claim a real password — WordPress install.php semantics without
+    | the "open to the whole internet" footgun. Set a long random value:
+    |
+    |   php artisan tinker --execute="echo bin2hex(random_bytes(20));"
+    |
+    | Leaving it empty disables the bootstrap endpoint entirely.
+    */
+    'admin_setup_token' => env('ADMIN_SETUP_TOKEN'),
 ];

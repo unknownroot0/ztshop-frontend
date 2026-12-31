@@ -197,3 +197,95 @@ export async function serverDeleteReview(id: string): Promise<boolean> {
   const res = await jsonFetch(`/api/reviews/${encodeURIComponent(id)}`, 'DELETE') as { ok?: boolean } | null
   return Boolean(res?.ok)
 }
+
+/* ---------------- admin authentication (server sessions) ---------------- */
+
+export interface ServerUser {
+  id: number
+  name: string
+  email: string
+  role: 'customer' | 'admin'
+  adminRole: string | null
+  adminStatus: string | null
+  mustSetPassword?: boolean
+}
+
+export interface ServerStaff {
+  id: number
+  name: string
+  email: string
+  adminRole: string | null
+  adminStatus: string | null
+  passwordSet: boolean
+}
+
+function errOf(res: unknown): string {
+  const r = res as { error?: string; message?: string; errors?: Record<string, string[]> } | null
+  if (r?.errors) {
+    const first = Object.values(r.errors)[0]
+    if (first && first[0]) return first[0]
+  }
+  return r?.error ?? r?.message ?? 'Request failed'
+}
+
+/** POST /api/auth/login — Laravel session sign-in. `null` = API unreachable. */
+export async function serverLogin(email: string, password: string): Promise<
+  { ok: true; mustSetPassword?: boolean; user: ServerUser } | { ok: false; error: string } | null
+> {
+  const res = await jsonFetch('/api/auth/login', 'POST', { email, password })
+  if (res === null) return null
+  const r = res as { ok?: boolean; mustSetPassword?: boolean; user?: ServerUser; error?: string; errors?: Record<string, string[]> }
+  if (r.ok && r.user) return { ok: true, mustSetPassword: r.mustSetPassword, user: r.user }
+  return { ok: false, error: errOf(res) }
+}
+
+/** POST /api/auth/logout — destroy the server session. `null` = unreachable. */
+export async function serverLogout(): Promise<boolean | null> {
+  const res = await jsonFetch('/api/auth/logout', 'POST', {})
+  if (res === null) return null
+  return Boolean((res as { ok?: boolean }).ok)
+}
+
+/** POST /api/auth/bootstrap — first-run Super Admin claim (ADMIN_SETUP_TOKEN). */
+export async function serverBootstrap(email: string, token: string, password: string): Promise<
+  { ok: true; user: ServerUser } | { ok: false; error: string } | null
+> {
+  const res = await jsonFetch('/api/auth/bootstrap', 'POST', { email, token, password })
+  if (res === null) return null
+  const r = res as { ok?: boolean; user?: ServerUser }
+  if (r.ok && r.user) return { ok: true, user: r.user }
+  return { ok: false, error: errOf(res) }
+}
+
+/** POST /api/auth/password — set own password (forced setup or account screen). */
+export async function serverSetOwnPassword(
+  password: string, currentPassword?: string,
+): Promise<{ ok: boolean; error?: string } | null> {
+  const res = await jsonFetch('/api/auth/password', 'POST', {
+    password,
+    ...(currentPassword ? { current_password: currentPassword } : {}),
+  })
+  if (res === null) return null
+  const r = res as { ok?: boolean }
+  return r.ok ? { ok: true } : { ok: false, error: errOf(res) }
+}
+
+/** GET /api/auth/staff — DB admin roster (Super Admin only). `null` = unreachable. */
+export async function serverStaff(): Promise<ServerStaff[] | null> {
+  const res = await jsonFetch('/api/auth/staff', 'GET') as { ok?: boolean; staff?: ServerStaff[] } | null
+  return res?.ok && Array.isArray(res.staff) ? res.staff : null
+}
+
+/** POST /api/auth/staff/{id}/password — Super Admin issues a teammate password. */
+export async function serverSetStaffPassword(
+  id: number, password: string, mustChange: boolean,
+): Promise<{ ok: true; staff: ServerStaff } | { ok: false; error: string } | null> {
+  const res = await jsonFetch(`/api/auth/staff/${id}/password`, 'POST', {
+    password,
+    must_change: mustChange,
+  })
+  if (res === null) return null
+  const r = res as { ok?: boolean; staff?: ServerStaff }
+  if (r.ok && r.staff) return { ok: true, staff: r.staff }
+  return { ok: false, error: errOf(res) }
+}

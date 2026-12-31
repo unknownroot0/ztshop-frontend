@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { NavLink, Link, Navigate, useLocation, DocumentTitle } from '../../lib/router'
+import { usePage, router } from '@inertiajs/react'
 import {
   LayoutDashboard, Package, Shapes, SlidersVertical, Boxes, ShoppingCart, Users, TicketPercent,
   Image, Star, Mail, Truck, CreditCard, Settings, UserCog, ScrollText, LogOut, Store as StoreIcon,
@@ -9,6 +10,7 @@ import { useStore } from '../../lib/store'
 import { cx } from '../../lib/utils'
 import { SECTION_LABELS } from '../../lib/data'
 import type { AdminSection } from '../../lib/types'
+import { serverLogin, serverBootstrap, serverLogout } from '../../lib/api'
 import Toasts from '../../components/Toasts'
 import { PageHead } from './ui'
 import QuickJump from './QuickJump'
@@ -34,20 +36,39 @@ const NAV: { to: string; end?: boolean; label: string; icon: React.ElementType; 
 ]
 
 function AdminSetup() {
-  /* Phase 5 first-run setup — no accounts ship with the app, so the very
-     first visitor of /admin creates the owning Super Admin (WordPress-style
-     install.php semantics) and lands straight in the console. */
+  /* Hosting first-run setup — every seeded staff account ships with an unusable
+     random password, so the very first /admin visitor (the owning Super Admin)
+     proves server access with ADMIN_SETUP_TOKEN (.env) and claims a real
+     password. WordPress install.php semantics, minus the open-to-the-internet
+     footgun. Falls back to the offline demo bootstrap when the API is down. */
   const { bootstrapAdmin, toast } = useStore()
-  const [name, setName] = useState('')
+  const page = usePage() as unknown as { props: { bootstrapEmails?: string[]; setupTokenConfigured?: boolean } }
+  const emails = page.props.bootstrapEmails ?? []
+  const tokenConfigured = page.props.setupTokenConfigured ?? false
   const [email, setEmail] = useState('')
+  const [token, setToken] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const r = bootstrapAdmin(name, email, password)
-    if (!r.ok) { setError(r.error ?? 'Setup failed'); return }
-    toast('Admin account created — welcome to ZeroTwo')
+    setError('')
+    if (password !== confirm) { setError('Passwords do not match.'); return }
+    setBusy(true)
+    const r = await serverBootstrap(email.trim(), token.trim(), password)
+    setBusy(false)
+    if (r === null) {
+      // API unreachable — offline demo bootstrap (localStorage only).
+      const d = bootstrapAdmin('Super Admin', email, password)
+      if (!d.ok) { setError(d.error ?? 'Setup failed'); return }
+      toast('Demo admin created — welcome to ZeroTwo (offline mode)')
+      return
+    }
+    if (!r.ok) { setError(r.error); return }
+    toast('Super Admin password set — welcome to ZeroTwo')
+    router.visit('/admin')
   }
 
   return (
@@ -61,21 +82,35 @@ function AdminSetup() {
           </span>
         </Link>
         <form onSubmit={submit} className="card p-7">
-          <h1 className="h-display text-2xl">Create Your <span className="text-zred">Admin Account</span></h1>
+          <h1 className="h-display text-2xl">Claim the <span className="text-zred">Admin Console</span></h1>
           <p className="mt-2 text-sm text-neutral-400">
-            First run — this store has no accounts yet. The account you create here is the
-            owning Super Admin; further team accounts can be invited from Admin Users.
+            First run — no admin password has been set yet. Prove server access with the
+            <b className="text-white"> ADMIN_SETUP_TOKEN </b> from your <code className="text-neutral-300">.env</code>, then set your
+            Super Admin password. Afterwards you issue passwords to the rest of the team from Admin&nbsp;Users.
           </p>
           <div className="mt-6 space-y-4">
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" className="field" required />
-            <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="Admin email" className="field" required />
-            <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" placeholder="Password (min 8 characters)" minLength={8} className="field" required />
+            {emails.length > 0 ? (
+              <select value={email} onChange={(e) => setEmail(e.target.value)} className="field" required>
+                <option value="" disabled>Super Admin email</option>
+                {emails.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            ) : (
+              <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="Super Admin email" className="field" required />
+            )}
+            <input value={token} onChange={(e) => setToken(e.target.value)} placeholder="ADMIN_SETUP_TOKEN from .env" className="field" required autoComplete="off" />
+            <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" placeholder="New password (min 10, letters + numbers)" minLength={10} className="field" required />
+            <input value={confirm} onChange={(e) => setConfirm(e.target.value)} type="password" placeholder="Confirm password" className="field" required />
+            {!tokenConfigured && (
+              <p className="border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-400">
+                ADMIN_SETUP_TOKEN is not set in .env on the server — the setup endpoint is disabled until it is.
+              </p>
+            )}
             {error && <p className="border border-zred/40 bg-zred/10 p-3 text-sm text-zred">{error}</p>}
-            <button className="btn btn-red w-full !py-3.5">Create admin &amp; open console</button>
+            <button disabled={busy} className="btn btn-red w-full !py-3.5 disabled:opacity-50">{busy ? 'Setting up…' : 'Set password & open console'}</button>
           </div>
           <p className="mt-4 text-[11px] leading-relaxed text-neutral-600">
-            Keep the password private — it is not displayed anywhere again. Customers register
-            through the storefront instead.
+            The token is only asked for once — after this the console uses normal sign-in. Keep the password private;
+            it is never displayed again.
           </p>
           <Link to="/" className="mt-5 block text-center text-xs text-neutral-500 hover:text-zred">← Back to storefront</Link>
         </form>
@@ -85,18 +120,30 @@ function AdminSetup() {
 }
 
 function AdminLogin() {
-  const { login, users, toast } = useStore()
+  /* Server-first sign-in: POST /api/auth/login (session + CSRF). The offline
+     demo path only runs when the API is unreachable (r === null). */
+  const { login, toast } = useStore()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const account = users.find((u) => u.email.toLowerCase() === email.toLowerCase().trim())
-    const r = login(email, password, 'admin')
-    if (!r.ok) { setError(r.error ?? 'Login failed'); return }
-    if (account?.role !== 'admin') { setError('This account does not have admin access.'); return }
-    toast('Welcome to the ZeroTwo admin panel')
+    setError('')
+    setBusy(true)
+    const r = await serverLogin(email.trim(), password)
+    setBusy(false)
+    if (r === null) {
+      // API unreachable — demo/localStorage fallback for offline development.
+      const d = login(email, password, 'admin')
+      if (!d.ok) { setError(d.error ?? 'Login failed'); return }
+      toast('Signed in (offline demo mode)')
+      return
+    }
+    if (!r.ok) { setError(r.error); return }
+    toast(r.mustSetPassword ? 'Welcome — set your own password to continue' : 'Welcome to the ZeroTwo admin panel')
+    router.visit(r.mustSetPassword ? '/admin/setup-password' : '/admin')
   }
 
   return (
@@ -115,7 +162,7 @@ function AdminLogin() {
             <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="Admin email" className="field" required />
             <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" placeholder="Password" className="field" required />
             {error && <p className="border border-zred/40 bg-zred/10 p-3 text-sm text-zred">{error}</p>}
-            <button className="btn btn-red w-full !py-3.5">Enter Admin Panel</button>
+            <button disabled={busy} className="btn btn-red w-full !py-3.5 disabled:opacity-50">{busy ? 'Signing in…' : 'Enter Admin Panel'}</button>
           </div>
           <Link to="/" className="mt-5 block text-center text-xs text-neutral-500 hover:text-zred">← Back to storefront</Link>
         </form>
@@ -141,15 +188,38 @@ function AccessDenied({ section }: { section: AdminSection }) {
   )
 }
 
+type ServerUserProps = {
+  id: number; name: string; email: string; role: 'customer' | 'admin'
+  adminRole: string | null; adminStatus: string | null; mustSetPassword?: boolean
+}
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { users, session, logout, toast, adminRole, canAccess, roleLabelOf } = useStore()
+  const { session, logout, syncServerUser, toast, adminRole, canAccess, roleLabelOf } = useStore()
   const location = useLocation()
   const [jumpOpen, setJumpOpen] = useState(false)
 
-  if (users.length === 0) return <><DocumentTitle /><AdminSetup /></>
-  if (!session) return <><DocumentTitle /><AdminLogin /></>
-  if (session.role !== 'admin') return <Navigate to="/" replace />
-  if (session.adminStatus === 'suspended') {
+  /* Server truth from Inertia shared props (Laravel session). Mirror it into
+     the store so adminRole/canAccess/identity work for real sessions; the
+     demo session remains the fallback for offline development. */
+  const page = usePage() as unknown as { props: { auth?: { user: ServerUserProps | null }; needsBootstrap?: boolean } }
+  const serverUser = page.props.auth?.user ?? null
+  const needsBootstrap = page.props.needsBootstrap ?? false
+
+  useEffect(() => {
+    syncServerUser(serverUser)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverUser?.id])
+
+  /* Forced first-run password setup — server middleware redirects here for
+     direct visits; this Navigate covers client-side navigation. */
+  if (serverUser?.mustSetPassword) {
+    return <><DocumentTitle /><Navigate to="/admin/setup-password" replace /></>
+  }
+
+  if (needsBootstrap && !serverUser) return <><DocumentTitle /><AdminSetup /></>
+  if (!serverUser && !session) return <><DocumentTitle /><AdminLogin /></>
+  if ((serverUser ?? session)!.role !== 'admin') return <Navigate to="/" replace />
+  if ((serverUser?.adminStatus ?? session?.adminStatus) === 'suspended') {
     return (
       <div className="grid min-h-screen place-items-center bg-ink px-4 text-center">
         <DocumentTitle />
@@ -205,7 +275,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
         <div className="border-t border-line p-4">
           <Link to="/" className="flex items-center gap-2 text-xs text-neutral-400 hover:text-zred"><StoreIcon size={14} /> View storefront</Link>
-          <button onClick={() => { logout(); toast('Signed out of admin') }} className="mt-2 flex items-center gap-2 text-xs text-neutral-400 hover:text-zred"><LogOut size={14} /> Sign out</button>
+          <button
+            onClick={() => {
+              void serverLogout().finally(() => {
+                logout()
+                toast('Signed out of admin')
+                router.visit('/admin/login')
+              })
+            }}
+            className="mt-2 flex items-center gap-2 text-xs text-neutral-400 hover:text-zred"
+          ><LogOut size={14} /> Sign out</button>
         </div>
       </aside>
 
@@ -236,7 +315,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             >
               <Search size={14} />
             </button>
-            <span className="hidden text-xs text-neutral-500 xl:block">{session.email}</span>
+            <span className="hidden text-xs text-neutral-500 xl:block">{session!.email}</span>
           </div>
         </header>
 
@@ -244,7 +323,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           {denied ? <AccessDenied section={requested!.section} /> : children}
         </main>
         <footer className="border-t border-line px-6 py-4 text-xs text-neutral-600">
-          ZERO TWO SHOP admin console · signed in as {session.email} ({roleLabelOf(adminRole)})
+          ZERO TWO SHOP admin console · signed in as {session!.email} ({roleLabelOf(adminRole)})
         </footer>
       </div>
       <QuickJump

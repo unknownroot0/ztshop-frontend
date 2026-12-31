@@ -39,6 +39,11 @@ class UserFactory extends Factory
 
     /**
      * An admin account for the RBAC demo (see config/roles.php).
+     *
+     * password_set_at stays NULL: seeded staff have unusable random passwords,
+     * so the console is locked until the owning Super Admin completes the
+     * first-run setup (ADMIN_SETUP_TOKEN) and then issues real passwords to
+     * the rest of the team from Admin Users.
      */
     public function admin(string $adminRole = 'super_admin'): static
     {
@@ -46,6 +51,7 @@ class UserFactory extends Factory
             'role' => 'admin',
             'admin_role' => $adminRole,
             'admin_status' => 'active',
+            'password_set_at' => null,
         ]);
     }
 }

@@ -21,6 +21,7 @@ class User extends Authenticatable
         'group',         // §25.3 purchase segment: retail | wholesale | vip
         'admin_role',    // super_admin, store_manager, ... (see config/roles.php)
         'admin_status',  // active | suspended
+        'password_set_at', // NULL = password not claimed yet → forced setup screen
         'addresses',
     ];
 
@@ -34,6 +35,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'password_set_at' => 'datetime',
             'addresses' => 'array',
         ];
     }

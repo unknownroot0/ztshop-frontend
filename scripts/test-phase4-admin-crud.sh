@@ -3,13 +3,24 @@
 # (storefront hydration & admin CRUD over the API):
 #   catalog hydration payload, product CRUD, team rename, demo-catalog reset,
 #   coupon CRUD + uniqueness, banner CRUD, storefront review writes.
+# Phase 5 hosting auth: the admin API now requires a signed-in admin — this
+# suite bootstraps a Super Admin session first (ADMIN_SETUP_TOKEN), and
+# restores the seeded first-run staff state on exit so it stays re-runnable.
 # Run with the app serving on $BASE (default http://[::1]:3000).
 set -uo pipefail
 BASE="${BASE:-http://[::1]:3000}"
 JAR=/tmp/zt-admin-cookies.txt
+PHP=/home/z/my-project/bin/php
+APP=/home/z/my-project/ztshop-laravel/zerotwo-shop
+TOKEN=$(grep -E '^ADMIN_SETUP_TOKEN=' "$APP/.env" | cut -d= -f2)
 PASS=0
 FAIL=0
 rm -f "$JAR"
+
+reset_staff() {
+  ( cd "$APP" && "$PHP" artisan tinker --execute="App\Models\User::where('role','admin')->update(['password'=>Illuminate\Support\Facades\Hash::make(Illuminate\Support\Str::random(24)),'password_set_at'=>null,'admin_status'=>'active']); Illuminate\Support\Facades\DB::table('sessions')->truncate();" >/dev/null 2>&1) 
+}
+reset_staff
 
 # prime session + XSRF cookie
 curl -s -c "$JAR" -o /dev/null "$BASE/"
@@ -17,17 +28,29 @@ XSRF=$(grep -P '\tXSRF-TOKEN\t' "$JAR" | awk '{print $NF}')
 [ -n "$XSRF" ] || { echo "FAIL: no XSRF cookie"; exit 1; }
 XSRF=$(printf '%b' "${XSRF//%/\\x}")
 
+XSRF_OF() { local X=$(grep -P '\tXSRF-TOKEN\t' "$JAR" | awk '{print $NF}'); printf '%b' "${X//%/\\x}"; }
 post() { curl -s -b "$JAR" -c "$JAR" -X POST "$BASE$1" \
-  -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $XSRF" -H "Accept: application/json" -d "$2"; }
+  -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(XSRF_OF)" -H "Accept: application/json" -d "$2"; }
 patch() { curl -s -b "$JAR" -c "$JAR" -X PATCH "$BASE$1" \
-  -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $XSRF" -H "Accept: application/json" -d "$2"; }
+  -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(XSRF_OF)" -H "Accept: application/json" -d "$2"; }
 del() { curl -s -b "$JAR" -c "$JAR" -X DELETE "$BASE$1" \
-  -H "Accept: application/json" -H "X-XSRF-TOKEN: $XSRF"; }
+  -H "Accept: application/json" -H "X-XSRF-TOKEN: $(XSRF_OF)"; }
 get() { curl -s -b "$JAR" "$BASE$1"; }
 
 check() { # name expected actual
   if [ "$2" = "$3" ]; then echo "PASS: $1"; PASS=$((PASS+1)); else echo "FAIL: $1 — expected [$2] got [$3]"; FAIL=$((FAIL+1)); fi
 }
+
+echo "== 0. auth: bootstrap a Super Admin session for the guarded admin API =="
+B=$(curl -s -b "$JAR" -c "$JAR" -X POST "$BASE/api/auth/bootstrap" \
+  -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(XSRF_OF)" -H "Accept: application/json" \
+  -d '{"email":"admin@zerotwoshop.com","token":"'"$TOKEN"'","password":"Zt-Setup-2026x"}')
+check "bootstrap super admin session" "True" "$(echo "$B" | python3 -c "import json,sys; print(json.load(sys.stdin).get('ok'))")"
+rm -f /tmp/zt-anon-jar.txt
+curl -s -c /tmp/zt-anon-jar.txt -o /dev/null "$BASE/"
+AX=$(grep -P '\tXSRF-TOKEN\t' /tmp/zt-anon-jar.txt | awk '{print $NF}')
+check "admin API rejects anonymous calls (401)" "401" \
+  "$(curl -s -o /dev/null -w '%{http_code}' -b /tmp/zt-anon-jar.txt -H "X-XSRF-TOKEN: $(printf '%b' "${AX//%/\\x}")" -H 'Content-Type: application/json' -H 'Accept: application/json' -X POST "$BASE/api/admin/products" -d '{}')"
 
 echo "== 1. catalog hydration payload carries every slice the store boots from =="
 CAT=$(get /api/catalog)
@@ -85,6 +108,13 @@ check "reset ok" "True" "$(echo "$RS" | python3 -c "import json,sys; print(json.
 check "reset: non-demo product removed" "no" "$(echo "$RS" | python3 -c "import json,sys; d=json.load(sys.stdin); print('yes' if any(p['id']=='e2e-prod' for p in d['products']) else 'no')")"
 check "reset: 60 demo products back" "60" "$(echo "$RS" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['products']))")"
 check "reset: edited demo row restored (barca stock 156)" "156" "$(echo "$RS" | python3 -c "import json,sys; d=json.load(sys.stdin); print([p['stock'] for p in d['products'] if p['id']=='barca-home-25'][0])")"
+
+echo "== 11. teardown: logout + restore seeded first-run state =="
+curl -s -b "$JAR" -c "$JAR" -X POST "$BASE/api/auth/logout" \
+  -H "Content-Type: application/json" -H "X-XSRF-TOKEN: $(XSRF_OF)" -H "Accept: application/json" -d '{}' >/dev/null
+check "session destroyed after logout" "401" \
+  "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -H 'Accept: application/json' "$BASE/api/auth/staff")"
+reset_staff
 
 echo
 echo "RESULT: $PASS passed, $FAIL failed"

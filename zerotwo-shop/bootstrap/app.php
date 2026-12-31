@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Middleware\EnsureUserHasRole;
+use App\Http\Middleware\EnsureStaffReady;
 use Illuminate\Foundation\Application;
+use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 
@@ -23,11 +25,24 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\HandleInertiaRequests::class,
         ]);
 
-        // Admin RBAC guard — mirrors config/roles.php. Wire it to the admin
-        // routes together with 'auth' once Laravel authentication is enabled.
+        // Admin guards — RBAC matrix (config/roles.php) + the forced
+        // first-run password gate. Applied to /admin pages and /api/admin.
         $middleware->alias([
             'role' => EnsureUserHasRole::class,
+            'staff.ready' => EnsureStaffReady::class,
         ]);
+
+        // Unauthenticated /admin requests must land on the admin sign-in
+        // screen (not the storefront /login page); API calls get 401 JSON.
+        Authenticate::redirectUsing(function ($request) {
+            if ($request->expectsJson()) {
+                return null; // AuthenticationException → 401 JSON
+            }
+
+            return str_starts_with($request->getRequestUri(), '/admin') || str_starts_with($request->getRequestUri(), '/api/admin')
+                ? '/admin/login'
+                : route('login', absolute: false);
+        });
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

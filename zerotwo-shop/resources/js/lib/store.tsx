@@ -93,6 +93,9 @@ interface Store {
   /** Phase 5 first-run setup — creates the bootstrap Super Admin when no accounts exist and signs it in. */
   bootstrapAdmin: (name: string, email: string, password: string) => { ok: boolean; error?: string }
   logout: () => void
+  /** Hosting auth — mirror the Laravel session user (Inertia shared props) into the store
+      so adminRole/canAccess/footer identity work for server sessions too. */
+  syncServerUser: (u: { id: number; name: string; email: string; role: 'customer' | 'admin'; adminRole: string | null; adminStatus: string | null; mustSetPassword?: boolean } | null) => void
   updateProfile: (patch: Partial<User>) => void
   addUser: (u: User) => void
   updateUser: (id: string, patch: Partial<User>) => void
@@ -295,7 +298,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     toastTimer.current.push(window.setTimeout(() => setToasts((p) => p.filter((x) => x.id !== t.id)), 2800))
   }
 
-  const session = useMemo(() => users.find((u) => u.id === sessionId) ?? null, [users, sessionId])
+  /* Hosting auth — the Laravel session user, mirrored from Inertia shared props
+     by AdminLayout/the auth screens. Falls back to the demo session offline. */
+  const [serverSession, setServerSession] = useState<User | null>(null)
+  const session = useMemo(() => users.find((u) => u.id === sessionId) ?? serverSession, [users, sessionId, serverSession])
+
+  const syncServerUser = (u: { id: number; name: string; email: string; role: 'customer' | 'admin'; adminRole: string | null; adminStatus: string | null; mustSetPassword?: boolean } | null) => {
+    if (!u) { setServerSession(null); return }
+    setServerSession({
+      id: `srv-${u.id}`,
+      name: u.name,
+      email: u.email,
+      phone: '',
+      password: '',          // never mirrored to the client store
+      role: u.role,
+      adminRole: u.adminRole ?? undefined,
+      adminStatus: (u.adminStatus as 'active' | 'suspended' | null | undefined) ?? undefined,
+      addresses: [],
+      createdAt: new Date().toISOString(),
+    })
+  }
 
   const updateSettings = (patch: Partial<Settings>) => setSettings((prev) => ({ ...prev, ...patch }))
 
@@ -528,7 +550,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setSessionId(u.id)
     return { ok: true }
   }
-  const logout = () => setSessionId(null)
+  const logout = () => { setSessionId(null); setServerSession(null) }
   /* Phase 5 — first-run bootstrap: when no accounts exist at all, the first
      /admin visitor creates the owning Super Admin and lands in the console. */
   const bootstrapAdmin = (name: string, email: string, password: string) => {
@@ -782,7 +804,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     limits, updateLimits, productLimits, setProductLimit, customerLimits, setCustomerLimit, resetLimits,
     cart, addToCart, updateCartQty, removeCartItem, clearCart, cartCount, cartSubtotal,
     wishlist, toggleWishlist, inWishlist,
-    users, session, login, register, bootstrapAdmin, logout, updateProfile, addUser, updateUser, deleteUser,
+    users, session, login, register, bootstrapAdmin, logout, syncServerUser, updateProfile, addUser, updateUser, deleteUser,
     addAddress, deleteAddress, setDefaultAddress, changePassword,
     adminRole, canAccess,
     permissions, updateRolePermissions, resetPermissions, customRoles, saveCustomRole, deleteCustomRole, roleLabelOf,
