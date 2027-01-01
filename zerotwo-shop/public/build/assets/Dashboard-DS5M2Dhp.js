@@ -1,0 +1,1 @@
+import{t as e}from"./SiteLayout-CpGIhLU4.js";import{t}from"./AccountLayout-Cqkftd8N.js";import{t as n}from"./AccountDashboard-D-CYVlth.js";import{n as r}from"./app-CpgsGLvl.js";var i=r();function a(){return i.jsx(e,{children:i.jsx(t,{children:i.jsx(n,{})})})}export{a as default};

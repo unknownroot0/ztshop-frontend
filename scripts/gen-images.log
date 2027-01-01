@@ -1,0 +1,60 @@
+🚀 Initializing Z-AI SDK...
+🎨 Generating image: "Dramatic cinematic sports campaign photograph, professional football player in plain unbranded deep red and black jersey mid-sprint inside a dark stadium at night, volumetric stadium floodlights and smoke, strong rim lighting, dark charcoal background with red glow, premium Nike advertisement style, dynamic motion, photorealistic, high contrast, no logos, no text, no watermarks"
+📐 Size: 1440x720
+Failed to make image generation request: 260 |                 headers: headers,
+261 |                 body: JSON.stringify(requestBody),
+262 |             });
+263 |             if (!response.ok) {
+264 |                 const errorBody = await response.text();
+265 |                 throw new Error(`API request failed with status ${response.status}: ${errorBody}`);
+                                ^
+error: API request failed with status 400: {"error":{"code":"1214","message":"size的长宽均需满足512px-2880px之间,且为32整数倍,并保证最大像素数不超过2^22px"}}
+      at createImageGeneration (/home/z/.bun/install/global/node_modules/z-ai-web-dev-sdk/dist/index.js:265:27)
+      at async handleImage (/home/z/.bun/install/global/node_modules/z-ai-web-dev-sdk/dist/cli.js:716:54)
+      at async main (/home/z/.bun/install/global/node_modules/z-ai-web-dev-sdk/dist/cli.js:1077:23)
+
+❌ Error: API request failed with status 400: {"error":{"code":"1214","message":"size的长宽均需满足512px-2880px之间,且为32整数倍,并保证最大像素数不超过2^22px"}}
+FAIL hero.jpg
+🚀 Initializing Z-AI SDK...
+🎨 Generating image: "Dramatic cinematic cricket campaign photograph, professional cricket batsman in plain unbranded dark green and red kit playing a powerful shot at night stadium, floodlight flares, confetti atmosphere, dark moody background, premium sportswear advertisement style, photorealistic, high contrast, no logos, no text"
+📐 Size: 1344x768
+✅ File saved to: /home/z/my-project/zerotwo-shop/public/img/cricket.jpg
+🎉 Image generation completed!
+OK cricket.jpg
+🚀 Initializing Z-AI SDK...
+🎨 Generating image: "Vintage retro football aesthetic photograph, classic plain unbranded striped jersey hanging in an old locker room, warm nostalgic film grain, soft window light, 1990s film photography look, muted colors with red accent, premium editorial style, photorealistic, no logos, no text"
+📐 Size: 1344x768
+✅ File saved to: /home/z/my-project/zerotwo-shop/public/img/retro.jpg
+🎉 Image generation completed!
+OK retro.jpg
+🚀 Initializing Z-AI SDK...
+🎨 Generating image: "Close-up photograph of a heat press machine applying a player name and number onto the back of a plain unbranded white football jersey in a modern printing workshop, shallow depth of field, dramatic red and dark lighting, premium sportswear customization atmosphere, photorealistic, no brand logos"
+📐 Size: 1344x768
+✅ File saved to: /home/z/my-project/zerotwo-shop/public/img/custom.jpg
+🎉 Image generation completed!
+OK custom.jpg
+🚀 Initializing Z-AI SDK...
+🎨 Generating image: "Premium product photograph of three plain unbranded football club jerseys neatly folded flat lay on dark charcoal concrete surface, dramatic overhead studio lighting with red rim light, stripes and solid color kits, moody premium sportswear e-commerce photography, photorealistic, no logos, no text"
+📐 Size: 864x1152
+✅ File saved to: /home/z/my-project/zerotwo-shop/public/img/tile-clubs.jpg
+🎉 Image generation completed!
+OK tile-clubs.jpg
+🚀 Initializing Z-AI SDK...
+🎨 Generating image: "Premium product photograph of plain unbranded national football team jerseys hanging on dark wall, dramatic spotlight, sky blue striped and yellow and navy kits, moody premium sportswear photography, photorealistic, no logos, no text"
+📐 Size: 864x1152
+✅ File saved to: /home/z/my-project/zerotwo-shop/public/img/tile-national.jpg
+🎉 Image generation completed!
+OK tile-national.jpg
+🚀 Initializing Z-AI SDK...
+🎨 Generating image: "Premium product photograph of football equipment flat lay on black stone surface, plain unbranded white football, black and red football boots, goalkeeper gloves and cap, dramatic studio lighting with red accent glow, dark premium e-commerce photography, photorealistic, no logos, no text"
+📐 Size: 1344x768
+✅ File saved to: /home/z/my-project/zerotwo-shop/public/img/accessories.jpg
+🎉 Image generation completed!
+OK accessories.jpg
+🚀 Initializing Z-AI SDK...
+🎨 Generating image: "Atmospheric photograph of a passionate football supporter from behind wearing plain unbranded red jersey with scarf raised, crowded floodlit stadium at night, cinematic depth, dark tones with red flare, premium brand campaign style, photorealistic, no logos, no text"
+📐 Size: 1344x768
+✅ File saved to: /home/z/my-project/zerotwo-shop/public/img/story.jpg
+🎉 Image generation completed!
+OK story.jpg
+ALL DONE

@@ -1,0 +1,1 @@
+import{t as e}from"./AdminLayout-DtiZcaAW.js";import{t}from"./AdminOrders-DwvKHzSh.js";import{n}from"./app-CpgsGLvl.js";var r=n();function i(){return r.jsx(e,{children:r.jsx(t,{})})}export{i as default};

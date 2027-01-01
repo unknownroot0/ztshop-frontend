@@ -1,0 +1,1 @@
+import{a as e}from"./Toasts-OUA6xy1V.js";import{n as t}from"./AdminLayout-DtiZcaAW.js";import{n}from"./app-CpgsGLvl.js";var r=n();function i(){return r.jsxs(r.Fragment,{children:[r.jsx(e,{}),r.jsx(t,{})]})}export{i as default};
